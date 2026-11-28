@@ -66,7 +66,7 @@ func _ready() -> void:
 	ball.bounced_floor.connect(_on_floor_bounce)
 	ball.hit_net.connect(func(_p): if _is_serve: _let = true)
 	camera = Camera3D.new()
-	camera.fov = 52.0
+	camera.fov = 46.0
 	camera.near = 0.05
 	add_child(camera)
 	camera.current = true
@@ -607,7 +607,7 @@ func _haptic(p: TTPlayer, kind: String) -> void:
 func _cam_for(team: int) -> Array:
 	var f := 1.0 if team == 0 else -1.0
 	var bx := ball.global_position.x if ball.mode == TTBall.Mode.FLYING else 0.0
-	return [Vector3(bx * 0.3, 3.3, f * 4.3), Vector3(bx * 0.2, 0.55, -f * 1.0)]
+	return [Vector3(bx * 0.25 + 0.7 * f, 3.05, f * 3.35), Vector3(bx * 0.15 + 0.1 * f, 0.55, -f * 0.45)]
 
 
 func _update_camera(delta: float) -> void:
@@ -615,9 +615,9 @@ func _update_camera(delta: float) -> void:
 	if phase == Phase.INTRO:
 		var k := smoothstep(0.0, 2.2, _t)
 		var a := lerpf(-1.6, 0.0, k)
-		var r := lerpf(9.0, 4.3, k)
-		_cam_pos = Vector3(sin(a) * r, lerpf(5.0, 3.3, k), cos(a) * r)
-		_cam_look = Vector3(0, 0.6, lerpf(0.0, -1.0, k))
+		var r := lerpf(9.0, 3.35, k)
+		_cam_pos = Vector3(sin(a) * r + 0.7 * k, lerpf(5.0, 3.05, k), cos(a) * r)
+		_cam_look = Vector3(0.1 * k, 0.55, lerpf(0.0, -0.45, k))
 		camera.look_at_from_position(_cam_pos, _cam_look)
 		return
 	var k2 := 1.0 - exp(-delta * 4.0)
@@ -652,7 +652,7 @@ func _setup_split() -> void:
 		vp.msaa_3d = Viewport.MSAA_2X
 		c.add_child(vp)
 		var cam := Camera3D.new()
-		cam.fov = 60.0
+		cam.fov = 58.0
 		cam.near = 0.05
 		vp.add_child(cam)
 		cam.current = true
