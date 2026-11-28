@@ -2,7 +2,7 @@
 
 A motion-controlled sports game for Windows: your phone (iPhone or Android) is the controller. It runs fullscreen on a laptop or TV (720p, 1080p, 1440p and 4K). No app is needed on the phone: it opens a web page served by the game.
 
-**Available now: Bowling** (1–8 players, 10 frames, real pin physics) **Cricket** (1–8 players, Super Over / 2 / 5 overs, real ball, bat and fielding physics) and **Tennis** (doubles, 1–4 players, 1 / 3 / 5 games, real ball spin and bounce) and **Table Tennis** (singles, 1–2 players, to 6 / to 11 / best of 3, full 3D spin). Fencing and Golf are placeholders in the menu.
+**Available now: Bowling** (1–8 players, 10 frames, real pin physics) **Cricket** (1–8 players, Super Over / 2 / 5 overs, real ball, bat and fielding physics) and **Tennis** (doubles, 1–4 players, 1 / 3 / 5 games, real ball spin and bounce) **Table Tennis** (singles, 1–2 players, to 6 / to 11 / best of 3, full 3D spin) and **Fencing** (1v1 duels, 1–2 players, 3 / 5 / 10 touches). Golf is a placeholder in the menu.
 
 ## Graphics
 
@@ -32,6 +32,23 @@ A motion-controlled sports game for Windows: your phone (iPhone or Android) is t
   - Wipe transitions and buttons that pop in.
   - An animated title.
   - A loading card with a tip before each match.
+
+## Fencing
+
+A 1v1 duel on a 14 m metal piste. The camera sits behind your fencer; with two players the screen splits. Your phone is the épée: the blade copies the phone.
+
+- **Attack:**
+  - Swing the phone in any direction to cut.
+  - Tap **B** to lunge, a fast straight thrust.
+  - Hold ◀ ▶ to retreat and advance.
+- **Guard:** hold the blade across an incoming cut to parry it: flat against a cut from above, upright against a side cut. A red arrow shows a computer attack as it winds up.
+  - A successful parry leaves the attacker open for a moment, so you can riposte.
+  - A lunge can't be guarded. Beat it away with a quick swing just before it lands.
+- **Rules:**
+  - Hits that land together are a double touch, and both fencers score (as in épée).
+  - Stepping off the back of the piste gives your opponent a touch.
+  - A bout is first to 3, 5 or 10 touches.
+- **The hall:** red and green touch lights, a crowd, and Easy, Medium and Hard computer opponents.
 
 ## Table Tennis
 
@@ -219,6 +236,8 @@ godot --headless -s tests/test_tennis_ball.gd
 godot --headless -s tests/test_tt_ball.gd
 godot --headless --fixed-fps 60 -s tests/test_tt_cpu.gd
 godot --headless --fixed-fps 60 -s tests/test_tt_human.gd
+godot --headless --fixed-fps 60 -s tests/test_fence_cpu.gd -- --cpu-vs-cpu
+godot --headless --fixed-fps 60 -s tests/test_fence_human.gd
 godot --headless --fixed-fps 60 -s tests/test_tennis_cpu.gd
 godot --headless --fixed-fps 60 -s tests/test_tennis_human.gd
 ```

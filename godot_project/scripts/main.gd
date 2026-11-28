@@ -32,6 +32,7 @@ var _tutorial_seen := false
 var _cricket_tutorial_seen := false
 var _tennis_tutorial_seen := false
 var _tt_tutorial_seen := false
+var _fence_tutorial_seen := false
 var _screen_hint := ""
 
 
@@ -104,6 +105,16 @@ func _ready() -> void:
 		"cricket":
 			roster.lobby_open = false
 			go_cricket()
+		"fencing":
+			roster.lobby_open = false
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--test-players="):
+					for n in arg.get_slice("=", 1).split(","):
+						var tp := Players.Player.new()
+						tp.pid = "test_" + n
+						tp.name = n
+						roster.players.append(tp)
+			go_fence()
 		"tabletennis":
 			roster.lobby_open = false
 			for arg in OS.get_cmdline_user_args(): # test helper: --test-players=A,B
@@ -204,6 +215,11 @@ func go_lobby(sport := "bowling") -> void:
 			roster.ensure_keyboard_player()
 			roster.refresh()
 			go_tennis_options()
+		elif sport == "fencing":
+			roster.lobby_open = false
+			roster.ensure_keyboard_player()
+			roster.refresh()
+			go_fence_options()
 		elif sport == "table tennis":
 			roster.lobby_open = false
 			roster.ensure_keyboard_player()
@@ -271,6 +287,44 @@ func go_tennis(games := 1, difficulty := 1) -> void:
 	g.finished.connect(func(a):
 		if a == "again":
 			ready_then("Tennis", func(): go_tennis(games, difficulty))
+		else:
+			go_sports())
+	g.phone_message.connect(_route_game_message)
+	_switch(g)
+
+
+func go_fence_options() -> void:
+	var s := FenceOptions.new()
+	s.roster = roster
+	s.done.connect(func(a):
+		if a == "back":
+			go_lobby("fencing")
+			return
+		var n: int = s.touches_to
+		var d: int = s.difficulty
+		var start := func(): ready_then("Fencing", func(): go_fence(n, d))
+		if _fence_tutorial_seen:
+			start.call()
+		else:
+			var t := TutorialScreen.new()
+			t.pages = TutorialScreen.FENCING
+			t.title = "How to fence"
+			t.finish_text = "En garde!"
+			t.done.connect(func(_x):
+				_fence_tutorial_seen = true
+				start.call())
+			_switch(t))
+	_switch(s)
+
+
+func go_fence(n := 5, difficulty := 1) -> void:
+	var g := FenceGame.new()
+	g.roster = roster
+	g.touches_to = n
+	g.difficulty = difficulty
+	g.finished.connect(func(a):
+		if a == "again":
+			ready_then("Fencing", func(): go_fence(n, difficulty))
 		else:
 			go_sports())
 	g.phone_message.connect(_route_game_message)
@@ -547,6 +601,8 @@ func _process(delta: float) -> void:
 		Pad.pointer_visible = (_screen as CricketGame).phase == CricketGame.Phase.OVER
 	elif _screen is TennisGame:
 		Pad.pointer_visible = (_screen as TennisGame).phase == TennisGame.Phase.OVER
+	elif _screen is FenceGame:
+		Pad.pointer_visible = (_screen as FenceGame).phase == FenceGame.Phase.OVER
 	elif _screen is TTGame:
 		Pad.pointer_visible = (_screen as TTGame).phase == TTGame.Phase.OVER
 	_cursor.visible = Pad.pointer_visible

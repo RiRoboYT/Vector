@@ -35,6 +35,13 @@ const TABLE_TENNIS := [
 	["Serve", "Tap B to toss, swing as it drops. It must\nbounce on your side first, then theirs.\nServe changes every 2 points.", "serve"],
 ]
 
+const FENCING := [
+	["Your phone is the sword", "Hold your phone like a sword handle, top\npointing at the TV. The blade copies\nevery move you make.", "sword"],
+	["Attack", "Swing the phone to cut – any direction.\nTap B to LUNGE: a fast straight thrust.\nHold ◀ ▶ to retreat and advance.", "sword"],
+	["Guard", "Hold the blade ACROSS the incoming cut:\nflat for a cut from above, upright for a\nside cut. A parry leaves them open – riposte!", "guard"],
+	["Beat the lunge", "A lunge can't be guarded – swing just before\nit lands to beat it away. Don't step off the\nend of the piste: that's a touch against you.", "guard"],
+]
+
 var pages: Array = BOWLING
 var title := "How to bowl"
 var finish_text := "Let's bowl!"
@@ -148,6 +155,22 @@ func _draw() -> void:
 			draw_line(piv + Vector2(0, -40), piv + Vector2(0, -40) + dir * 170.0, orange, 8.0, true)
 			var lab := "straight: no swing" if side == 0.0 else ("angled left: swings left" if side < 0.0 else "angled right: swings right")
 			draw_string(UI.bold(), pc + Vector2(-150, 250), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.INK)
+		"sword", "guard":
+			var guard := hl == "guard"
+			var sw := sin(_t * 2.6) * (0.25 if guard else 1.1) + (PI * 0.5 if guard else 0.0)
+			var piv := pc + Vector2(0, 140)
+			draw_set_transform(piv, sw, Vector2.ONE)
+			draw_line(Vector2(0, -150), Vector2(0, -470), Color("c9ced6"), 6.0, true)
+			draw_circle(Vector2(0, -150), 40, Color("aab2bd"))
+			draw_phone(Vector2(0, -50), 190, "B" if not guard else "")
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			if guard:
+				var a := pc + Vector2(-230, -330)
+				draw_line(a, a + Vector2(0, 220), Color("e23d3d"), 10.0, true)
+				draw_colored_polygon(PackedVector2Array([a + Vector2(0, 250), a + Vector2(-20, 215), a + Vector2(20, 215)]), Color("e23d3d"))
+				draw_string(UI.bold(), pc + Vector2(-170, 250), "blade across the cut", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.INK)
+			else:
+				draw_arc(piv, 380, -PI * 0.5 - 1.1, -PI * 0.5 + 1.1, 32, orange, 8.0, true)
 		"racket", "serve":
 			var serve := hl == "serve"
 			var a3 := sin(_t * 2.4) * (0.8 if not serve else 1.0)

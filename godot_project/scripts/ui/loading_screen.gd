@@ -13,6 +13,9 @@ const TIPS := {
 	"Cricket": ["Point the phone at the floor in your stance – the bat copies every move.",
 		"Swing on time to keep the ball down. Too early pops it up!",
 		"Stop the meter in the gold for your fastest, straightest delivery."],
+	"Fencing": ["Watch the red arrow: hold your blade across it to parry.",
+		"A parry leaves them open – attack straight away for the riposte!",
+		"Lunges can't be guarded: swing just before one lands to beat it away."],
 	"Table Tennis": ["Short, quick swings are best – the ball arrives fast!",
 		"Finish your swing low to chop with backspin; the ball floats and stays short.",
 		"Big swing on a high ball = smash. Watch for the slow-motion!"],
@@ -54,7 +57,7 @@ func _draw() -> void:
 	var hgt := 4.0 * ph * (1.0 - ph)
 	var by := card.position.y + 250 - hgt * 80.0
 	var squash := 1.0 - (1.0 - smoothstep(0.0, 0.12, hgt)) * 0.25
-	var col := {"Bowling": Color("2b6cb0"), "Cricket": Color("c0392b"), "Tennis": Color("d9f23c"), "Table Tennis": Color("ff9e2e")}.get(sport, UI.BLUE) as Color
+	var col := {"Bowling": Color("2b6cb0"), "Cricket": Color("c0392b"), "Tennis": Color("d9f23c"), "Table Tennis": Color("ff9e2e"), "Fencing": Color("c9ced6")}.get(sport, UI.BLUE) as Color
 	draw_set_transform(Vector2(c.x, by), 0.0, Vector2(1.0 / squash, squash))
 	draw_circle(Vector2.ZERO, 26, col)
 	draw_arc(Vector2.ZERO, 26, 0, TAU, 32, col.darkened(0.3), 3.0, true)

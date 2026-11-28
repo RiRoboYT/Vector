@@ -523,6 +523,11 @@ func right_hand() -> Vector3:
 	return _hand_r.global_position
 
 
+## The head pivot (for headgear such as a fencing mask).
+func head_node() -> Node3D:
+	return _head
+
+
 func _react_arms() -> void:
 	var t := _react_t
 	if reaction == "cheer":
