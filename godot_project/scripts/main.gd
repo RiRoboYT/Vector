@@ -31,6 +31,7 @@ var _url := ""
 var _tutorial_seen := false
 var _cricket_tutorial_seen := false
 var _tennis_tutorial_seen := false
+var _tt_tutorial_seen := false
 var _screen_hint := ""
 
 
@@ -103,6 +104,16 @@ func _ready() -> void:
 		"cricket":
 			roster.lobby_open = false
 			go_cricket()
+		"tabletennis":
+			roster.lobby_open = false
+			for arg in OS.get_cmdline_user_args(): # test helper: --test-players=A,B
+				if arg.begins_with("--test-players="):
+					for n in arg.get_slice("=", 1).split(","):
+						var tp := Players.Player.new()
+						tp.pid = "test_" + n
+						tp.name = n
+						roster.players.append(tp)
+			go_tt()
 		"tennis":
 			roster.lobby_open = false
 			for arg in OS.get_cmdline_user_args(): # test helper: --test-players=A,B
@@ -193,6 +204,11 @@ func go_lobby(sport := "bowling") -> void:
 			roster.ensure_keyboard_player()
 			roster.refresh()
 			go_tennis_options()
+		elif sport == "table tennis":
+			roster.lobby_open = false
+			roster.ensure_keyboard_player()
+			roster.refresh()
+			go_tt_options()
 		else:
 			_start_from_lobby())
 	_switch(s)
@@ -255,6 +271,46 @@ func go_tennis(games := 1, difficulty := 1) -> void:
 	g.finished.connect(func(a):
 		if a == "again":
 			ready_then("Tennis", func(): go_tennis(games, difficulty))
+		else:
+			go_sports())
+	g.phone_message.connect(_route_game_message)
+	_switch(g)
+
+
+func go_tt_options() -> void:
+	var s := TTOptions.new()
+	s.roster = roster
+	s.done.connect(func(a):
+		if a == "back":
+			go_lobby("table tennis")
+			return
+		var pts: int = s.points_to
+		var bo: int = s.best_of
+		var d: int = s.difficulty
+		var start := func(): ready_then("Table Tennis", func(): go_tt(pts, bo, d))
+		if _tt_tutorial_seen:
+			start.call()
+		else:
+			var t := TutorialScreen.new()
+			t.pages = TutorialScreen.TABLE_TENNIS
+			t.title = "How to play table tennis"
+			t.finish_text = "Let's play!"
+			t.done.connect(func(_x):
+				_tt_tutorial_seen = true
+				start.call())
+			_switch(t))
+	_switch(s)
+
+
+func go_tt(pts := 11, bo := 1, difficulty := 1) -> void:
+	var g := TTGame.new()
+	g.roster = roster
+	g.points_to = pts
+	g.best_of = bo
+	g.difficulty = difficulty
+	g.finished.connect(func(a):
+		if a == "again":
+			ready_then("Table Tennis", func(): go_tt(pts, bo, difficulty))
 		else:
 			go_sports())
 	g.phone_message.connect(_route_game_message)
@@ -491,6 +547,8 @@ func _process(delta: float) -> void:
 		Pad.pointer_visible = (_screen as CricketGame).phase == CricketGame.Phase.OVER
 	elif _screen is TennisGame:
 		Pad.pointer_visible = (_screen as TennisGame).phase == TennisGame.Phase.OVER
+	elif _screen is TTGame:
+		Pad.pointer_visible = (_screen as TTGame).phase == TTGame.Phase.OVER
 	_cursor.visible = Pad.pointer_visible
 	_connect.want_visible = not connected and not (_screen is LobbyScreen)
 	_connect.compact = not (_calib != null or _screen is SafetyScreen or _screen is HomeScreen)

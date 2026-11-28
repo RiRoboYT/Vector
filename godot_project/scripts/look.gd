@@ -143,6 +143,9 @@ const PRESETS := {
 	"indoor": {"top": Color(0.95, 0.92, 0.86), "horizon": Color(0.95, 0.92, 0.86), "ground": Color(0.3, 0.28, 0.3),
 		"sun": Color(1.0, 0.95, 0.88), "sun_energy": 0.75, "sun_rot": Vector3(-62, 12, 0),
 		"ambient": 0.75, "sat": 1.12, "contrast": 1.06, "bright": 1.0, "clouds": 0.0, "fog": Color(0.95, 0.9, 0.84)},
+	"arena": {"top": Color(0.07, 0.09, 0.16), "horizon": Color(0.07, 0.09, 0.16), "ground": Color(0.1, 0.1, 0.14),
+		"sun": Color(1.0, 0.97, 0.92), "sun_energy": 1.1, "sun_rot": Vector3(-72, 18, 0),
+		"ambient": 0.55, "sat": 1.15, "contrast": 1.08, "bright": 1.0, "clouds": 0.0, "fog": Color(0.1, 0.12, 0.2)},
 	"menu": {"top": Color(0.4, 0.66, 0.96), "horizon": Color(0.86, 0.94, 1.0), "ground": Color(0.7, 0.84, 0.98),
 		"sun": Color(1.0, 0.97, 0.9), "sun_energy": 1.25, "sun_rot": Vector3(-50, 35, 0),
 		"ambient": 0.6, "sat": 1.2, "contrast": 1.08, "bright": 1.0, "clouds": 0.42, "fog": Color(0.86, 0.92, 1.0)},
@@ -155,11 +158,11 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 	var p: Dictionary = PRESETS[preset]
 	var env := Environment.new()
 	env.set_meta("preset", preset)
-	if preset == "indoor":
+	if preset == "indoor" or preset == "arena":
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = p.horizon
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color("fff3e0")
+		env.ambient_light_color = Color("fff3e0") if preset == "indoor" else Color("c9d6ff")
 	else:
 		var sm := ShaderMaterial.new()
 		var sh := Shader.new()
@@ -193,7 +196,7 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.15
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	env.fog_enabled = preset != "indoor"
+	env.fog_enabled = not (preset in ["indoor", "arena"])
 	env.fog_light_color = p.fog
 	if preset == "menu":
 		env.set_meta("preset", "menu")
@@ -233,7 +236,7 @@ static func _apply_env(env: Environment) -> void:
 	env.glow_enabled = q >= MEDIUM
 	env.ssao_enabled = q == HIGH and not compat
 	env.ssil_enabled = q == HIGH and not compat
-	env.fog_enabled = not (env.get_meta("preset", "day") in ["indoor", "menu"])
+	env.fog_enabled = not (env.get_meta("preset", "day") in ["indoor", "menu", "arena"])
 
 
 static func _apply_sun(sun: DirectionalLight3D) -> void:

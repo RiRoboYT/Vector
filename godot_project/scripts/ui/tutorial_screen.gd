@@ -28,6 +28,13 @@ const TENNIS := [
 	["Serve", "Tap B to toss the ball, then swing\nover your head as it reaches the top.\nTwo faults = double fault!", "serve"],
 ]
 
+const TABLE_TENNIS := [
+	["Hold it like a paddle", "Hold your phone like a paddle handle,\nscreen facing the TV. Your player moves\nto the ball by themselves.", "racket"],
+	["Swing to hit", "Swing as the ball reaches your player.\nA faster swing hits harder. Big swing on a\nhigh ball = SMASH!", "racket"],
+	["Spin and aim", "Finish high for topspin, finish low for backspin.\nEarly = cross-court, late = down the line.", "racket"],
+	["Serve", "Tap B to toss, swing as it drops. It must\nbounce on your side first, then theirs.\nServe changes every 2 points.", "serve"],
+]
+
 var pages: Array = BOWLING
 var title := "How to bowl"
 var finish_text := "Let's bowl!"

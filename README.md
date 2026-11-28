@@ -2,7 +2,7 @@
 
 A motion-controlled sports game for Windows: your phone (iPhone or Android) is the controller. It runs fullscreen on a laptop or TV (720p, 1080p, 1440p and 4K). No app is needed on the phone: it opens a web page served by the game.
 
-**Available now: Bowling** (1–8 players, 10 frames, real pin physics) **Cricket** (1–8 players, Super Over / 2 / 5 overs, real ball, bat and fielding physics) and **Tennis** (doubles, 1–4 players, 1 / 3 / 5 games, real ball spin and bounce). Golf and Baseball are placeholders in the menu.
+**Available now: Bowling** (1–8 players, 10 frames, real pin physics) **Cricket** (1–8 players, Super Over / 2 / 5 overs, real ball, bat and fielding physics) and **Tennis** (doubles, 1–4 players, 1 / 3 / 5 games, real ball spin and bounce) and **Table Tennis** (singles, 1–2 players, to 6 / to 11 / best of 3, full 3D spin). Fencing and Golf are placeholders in the menu.
 
 ## Graphics
 
@@ -32,6 +32,25 @@ A motion-controlled sports game for Windows: your phone (iPhone or Android) is t
   - Wipe transitions and buttons that pop in.
   - An animated title.
   - A loading card with a tip before each match.
+
+## Table Tennis
+
+Singles in an indoor arena: one player against the computer, or two players with split screen. Your player moves to the ball automatically; you swing the phone like a paddle.
+
+- **Serve:** tap **B** to toss, then swing as the ball drops. Real rules apply:
+  - The serve must bounce on your half first, then on theirs.
+  - A serve that clips the net and still lands in is a **let** and is replayed.
+- **Rally:** swing as the ball reaches you.
+  - Early goes cross-court, late goes down the line.
+  - A faster swing gives a faster ball.
+  - Finishing high gives topspin; finishing low gives a backspin push or chop.
+  - A big swing at a high ball is a **smash**, shown in slow motion.
+- **Scoring:** games to 11 (or a quick game to 6), win by 2. Serve changes every 2 points, and every point at deuce. Match options: one game to 6, one game to 11, or best of 3.
+- **Physics** ([`tt_ball.gd`](godot_project/scripts/tabletennis/tt_ball.gd)):
+  - 40 mm, 2.7 g ball with strong drag.
+  - Magnus force from a full 3D spin vector: topspin dips, backspin floats, sidespin curves.
+  - Table bounce with friction, so spin grips the surface.
+  - Net and floor.
 
 ## Tennis
 
@@ -197,6 +216,9 @@ godot --headless -s tests/test_cricket_ball.gd
 godot --headless -s tests/test_cricket_bat.gd
 godot --headless --fixed-fps 60 -s tests/test_cricket_human.gd
 godot --headless -s tests/test_tennis_ball.gd
+godot --headless -s tests/test_tt_ball.gd
+godot --headless --fixed-fps 60 -s tests/test_tt_cpu.gd
+godot --headless --fixed-fps 60 -s tests/test_tt_human.gd
 godot --headless --fixed-fps 60 -s tests/test_tennis_cpu.gd
 godot --headless --fixed-fps 60 -s tests/test_tennis_human.gd
 ```

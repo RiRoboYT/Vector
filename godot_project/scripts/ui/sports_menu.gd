@@ -9,13 +9,14 @@ var _preview := "Bowling"
 var card: PreviewCard
 var cricket_card: PreviewCard
 var tennis_card: PreviewCard
+var tt_card: PreviewCard
 
 
 func _init() -> void:
 	super()
-	var names := [["Bowling", true], ["Cricket", true], ["Tennis", true], ["Golf", false], ["Baseball", false]]
+	var names := [["Bowling", true], ["Cricket", true], ["Tennis", true], ["Table Tennis", true], ["Fencing", false], ["Golf", false]]
 	for n in names:
-		var b := PillButton.new(n[0], Vector2(330, 76))
+		var b := PillButton.new(n[0], Vector2(330, 66))
 		b.enabled = n[1]
 		b.badge = "" if n[1] else "Soon"
 		b.font_size = 30
@@ -30,6 +31,8 @@ func _init() -> void:
 	add_child(cricket_card)
 	tennis_card = PreviewCard.new(false, "Tennis  ·  1–4 players  ·  Doubles  ·  1 / 3 / 5 games", "tennis")
 	add_child(tennis_card)
+	tt_card = PreviewCard.new(false, "Table Tennis  ·  1–2 players  ·  Singles  ·  to 6 / 11 / best of 3", "tabletennis")
+	add_child(tt_card)
 	back_btn = PillButton.new("Back", Vector2(170, 66))
 	back_btn.font_size = 26
 	back_btn.pressed.connect(func(): done.emit("back"))
@@ -45,25 +48,28 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	for i in buttons.size():
-		buttons[i].position = Vector2(70, 150 + i * 92)
+		buttons[i].position = Vector2(70, 140 + i * 76)
 		if buttons[i].hovered:
 			_preview = buttons[i].text
 	back_btn.position = Vector2(70, size.y - 100)
 	gfx_btn.position = Vector2(270, size.y - 100)
-	for c in [card, cricket_card, tennis_card]:
+	for c in [card, cricket_card, tennis_card, tt_card]:
 		c.position = Vector2(470, 160)
 		c.size = Vector2(size.x - 540, size.y - 300)
 	var is_cricket := _preview == "Cricket"
 	var is_tennis := _preview == "Tennis"
+	var is_tt := _preview == "Table Tennis"
 	cricket_card.visible = is_cricket
 	tennis_card.visible = is_tennis
-	card.visible = not is_cricket and not is_tennis
-	var soon := _preview != "Bowling" and _preview != "Cricket" and _preview != "Tennis"
+	tt_card.visible = is_tt
+	card.visible = not is_cricket and not is_tennis and not is_tt
+	var soon := not (_preview in ["Bowling", "Cricket", "Tennis", "Table Tennis"])
 	card.caption = (_preview + "  ·  coming soon") if soon else "Bowling  ·  1–8 players  ·  10 frames"
 	card.modulate = Color(0.78, 0.78, 0.8) if soon else Color.WHITE
 	card.hovered = buttons[0].hovered
 	cricket_card.hovered = buttons[1].hovered
 	tennis_card.hovered = buttons[2].hovered
+	tt_card.hovered = buttons[3].hovered
 
 
 func _draw() -> void:
