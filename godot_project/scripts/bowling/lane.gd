@@ -293,7 +293,7 @@ func _build_extras() -> void:
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 		add_child(probe)
 	# neon name across the masking panel, lane numbers per lane
-	Props.neon(self, "VECTOR BOWL", Vector3(0, 2.18, -LANE_LEN - 0.93), 0.0, Color("31d8ff"), 0.0024)
+	Props.neon(self, "VECTOR BOWL", Vector3(0, 3.15, -DECK_END - 1.6), 0.0, Color("31d8ff"), 0.0055)
 	for k in [-2, -1, 0, 1, 2]:
 		var n := Props.neon(self, str(5 + k), Vector3(k * LANE_PITCH + 0.5, 1.3, -LANE_LEN - 0.93), 0.0, Color("ff4fa3"), 0.0016)
 		n.outline_size = 10
