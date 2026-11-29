@@ -136,7 +136,7 @@ void sky() {
 const PRESETS := {
 	"day": {"top": Color(0.22, 0.5, 0.9), "horizon": Color(0.74, 0.86, 0.98), "ground": Color(0.36, 0.46, 0.32),
 		"sun": Color(1.0, 0.95, 0.86), "sun_energy": 1.4, "sun_rot": Vector3(-46, 30, 0),
-		"ambient": 0.6, "sat": 1.16, "contrast": 1.05, "bright": 1.0, "clouds": 0.48, "fog": Color(0.78, 0.86, 0.96)},
+		"ambient": 0.6, "sat": 1.24, "contrast": 1.1, "bright": 1.02, "clouds": 0.55, "fog": Color(0.78, 0.86, 0.96)},
 	"evening": {"top": Color(0.28, 0.42, 0.78), "horizon": Color(1.0, 0.8, 0.62), "ground": Color(0.34, 0.38, 0.3),
 		"sun": Color(1.0, 0.84, 0.66), "sun_energy": 1.35, "sun_rot": Vector3(-34, 40, 0),
 		"ambient": 0.55, "sat": 1.18, "contrast": 1.06, "bright": 1.0, "clouds": 0.45, "fog": Color(0.92, 0.84, 0.78)},
@@ -200,7 +200,7 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 	env.fog_light_color = p.fog
 	if preset == "menu":
 		env.set_meta("preset", "menu")
-	env.fog_density = 0.0011
+	env.fog_density = 0.0011 if preset != "day" else 0.0005
 	env.fog_aerial_perspective = 0.25
 	env.fog_sky_affect = 0.0
 	env.ssao_radius = 1.2
@@ -217,7 +217,7 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = p.sun_energy
 	sun.light_color = p.sun
-	sun.light_angular_distance = 1.0
+	sun.light_angular_distance = 0.0 # PCF soft shadows: smooth, no grain
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
 	sun.shadow_normal_bias = 2.5 # no speckled self-shadowing on smooth characters

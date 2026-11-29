@@ -132,7 +132,7 @@ pel = bone_head("pelvis")
 sp3 = bone_tail("spine_03")
 # torso: a soft bean, a little wider at the chest
 # simple tapered torso: broad shoulders, narrower waist, rounded hips
-ball(pel + Vector((0, 0.0, 0.04)), 0.165)
+ball(pel + Vector((0, 0.0, 0.05)), 0.142)
 ball(pel + Vector((0, 0.0, 0.15)), 0.15)
 capsule(sp3 + Vector((-0.1, 0.01, -0.06)), sp3 + Vector((0.1, 0.01, -0.06)), 0.14)
 ball(sp3 + Vector((0, 0.01, -0.13)), 0.16)
@@ -144,11 +144,11 @@ for s in ("l", "r"):
     # mitten hand with a thumb
     hc = bone_head("hand_" + s) + (bone_tail("hand_" + s) - bone_head("hand_" + s)).normalized() * 0.055
     ball(hc, 0.085, 3.0) # round ball hand
-    capsule(bone_head("thigh_" + s), bone_tail("thigh_" + s), 0.08)
-    capsule(bone_head("calf_" + s), bone_tail("calf_" + s) + Vector((0, 0, 0.02)), 0.072)
+    capsule(bone_head("thigh_" + s), bone_tail("thigh_" + s), 0.07)
+    capsule(bone_head("calf_" + s), bone_tail("calf_" + s) + Vector((0, 0, 0.02)), 0.064)
     # trainers: rounded and a bit chunky
     ft = bone_head("foot_" + s)
-    capsule(ft + Vector((0, 0.04, -0.03)), bone_tail("ball_" + s) + Vector((0, 0.01, 0.0)), 0.07)
+    capsule(ft + Vector((0, 0.035, -0.03)), bone_tail("ball_" + s) + Vector((0, 0.025, 0.0)), 0.068)
 
 bpy.context.view_layer.objects.active = mbo
 mbo.select_set(True)
@@ -171,9 +171,10 @@ head.name = "Head"
 head.scale = EGG
 bpy.ops.object.transform_apply(scale=True)
 # nose and ears
-bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.03, location=head_c + Vector((0, -HEAD_R * EGG[1] + 0.008, -0.04)))
+# just a soft bump for the nose (the shape is drawn on the face)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.02, location=head_c + Vector((0, -HEAD_R * EGG[1] + 0.012, -0.03)))
 nose = bpy.context.active_object
-nose.scale = (1.0, 0.8, 0.9)
+nose.scale = (1.1, 0.5, 0.9)
 ears = []
 for s in (-1, 1):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.042, location=head_c + Vector((s * HEAD_R * EGG[0] * 0.98, 0.0, -0.01)))

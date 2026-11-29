@@ -19,65 +19,71 @@ uniform vec3 brow : source_color = vec3(0.2, 0.12, 0.08);
 uniform float blink = 0.0;   // 0 open .. 1 closed
 uniform float mood = 0.0;    // -1 sad .. 0 neutral .. 1 happy
 uniform float look_x = 0.0;  // pupils left/right
-float ellipse(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return length(d); }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+// distance to a parabola-ish arc y = c.y + k*(x-c.x)^2 over |x-c.x| < w
+float arc(vec2 p, vec2 c, float w, float k) {
+	float x = clamp(p.x - c.x, -w, w);
+	return length(vec2(p.x - c.x - x, p.y - (c.y + k * x * x)));
+}
+float fill(float d, float aa) { return 1.0 - smoothstep(-aa, aa, d); }
 void fragment() {
-	// face space: x = around the head (0 = front), y = up; ~1 unit = head radius
-	vec2 p = vec2((UV.x - 0.5) * 6.2832, (0.5 - UV.y) * 3.1416) / 1.45;
-	float aa = fwidth(p.y) * 1.5;
+	// face space (glTF flips V): x = around the head (0 = front), y = up, in head radii
+	vec2 p = vec2((UV.x - 0.5) * 6.2832, (UV.y - 0.5) * 3.1416);
+	float aa = max(fwidth(p.x), fwidth(p.y)) * 0.75;
 	vec3 c = skin;
-	// cheeks
+	vec3 line = vec3(0.24, 0.15, 0.12);
+	// soft rosy cheeks
 	for (int s = -1; s <= 1; s += 2) {
-		float ch = ellipse(p, vec2(0.36 * float(s), -0.2), vec2(0.13, 0.08));
-		c = mix(c, mix(skin, vec3(1.0, 0.45, 0.45), 0.35), (1.0 - smoothstep(0.4, 1.0, ch)) * 0.8);
+		float ch = length((p - vec2(0.38 * float(s), -0.2)) / vec2(0.14, 0.085));
+		c = mix(c, mix(skin, vec3(1.0, 0.5, 0.5), 0.3), (1.0 - smoothstep(0.3, 1.0, ch)) * 0.7);
 	}
-	// eyes: white, iris, pupil, highlight; blink squashes them
-	float open = 1.0 - blink * 0.92;
-	float happy_squint = mood > 0.5 ? 0.75 : 1.0;
+	float open = clamp(1.0 - blink, 0.06, 1.0);
+	float squint = mood > 0.5 ? 0.7 : 1.0;
 	for (int s = -1; s <= 1; s += 2) {
-		vec2 ec = vec2(0.22 * float(s), 0.06);
-		vec2 er = vec2(0.085, 0.12 * open * happy_squint);
-		float e = ellipse(p, ec, er);
-		float white = 1.0 - smoothstep(1.0 - aa * 8.0, 1.0, e);
-		c = mix(c, vec3(0.98), white);
-		vec2 ic = ec + vec2(0.025 * look_x, -0.012);
-		float iris = ellipse(p, ic, vec2(0.058, 0.078 * open * happy_squint));
-		c = mix(c, vec3(0.16, 0.11, 0.09), (1.0 - smoothstep(1.0 - aa * 10.0, 1.0, iris)) * white);
-		float hl = ellipse(p, ic + vec2(0.02, 0.03), vec2(0.018, 0.022 * open));
-		c = mix(c, vec3(1.0), (1.0 - smoothstep(0.7, 1.0, hl)) * white);
-		// eyelid line when closed
-		if (blink > 0.6) {
-			float lid = seg(p, ec - vec2(0.08, 0.0), ec + vec2(0.08, 0.0));
-			c = mix(c, vec3(0.15, 0.1, 0.08), 1.0 - smoothstep(0.012, 0.012 + aa, lid));
+		float fs = float(s);
+		vec2 ec = vec2(0.24 * fs, 0.02);
+		// eye: a tall dark oval with a soft white rim and two highlights
+		vec2 q = (p - ec) / vec2(0.085, 0.13 * open * squint);
+		float e = length(q) - 1.0;
+		float eye = fill(e * 0.085, aa);
+		c = mix(c, vec3(0.97, 0.97, 0.98), eye);
+		vec2 ic = ec + vec2(0.012 * look_x + 0.004 * fs, -0.01);
+		float ir = length((p - ic) / vec2(0.064, 0.105 * open * squint)) - 1.0;
+		c = mix(c, vec3(0.12, 0.09, 0.08), fill(ir * 0.064, aa) * eye);
+		float h1 = length(p - (ic + vec2(0.022, 0.04 * open))) - 0.022 * open;
+		float h2 = length(p - (ic + vec2(-0.018, -0.035 * open))) - 0.01 * open;
+		c = mix(c, vec3(1.0), max(fill(h1, aa), fill(h2, aa)) * eye);
+		// closed eye: a gentle curved line
+		if (blink > 0.7) {
+			c = mix(c, line, fill(arc(p, ec + vec2(0.0, -0.01), 0.08, -2.5) - 0.012, aa));
 		}
-		// eyebrow: raised when happy, tilted when sad
-		float tilt = mood < -0.5 ? 0.06 * float(s) : 0.0;
-		float lift = mood > 0.5 ? 0.04 : 0.0;
-		vec2 ba = ec + vec2(-0.08, 0.17 + lift - tilt);
-		vec2 bb = ec + vec2(0.08, 0.17 + lift + tilt);
-		if (s < 0) { vec2 t = ba; ba = vec2(-bb.x + 2.0 * ec.x, bb.y); bb = vec2(-t.x + 2.0 * ec.x, t.y); }
-		float bd = seg(p, ba, bb);
-		c = mix(c, brow, 1.0 - smoothstep(0.022, 0.022 + aa, bd));
+		// eyebrow: a soft curved stroke; up when happy, slanted when sad
+		float lift = mood > 0.5 ? 0.03 : 0.0;
+		float slant = mood < -0.5 ? -0.6 : 0.0; // sad: inner ends raised
+		vec2 bc = ec + vec2(0.0, 0.21 + lift);
+		float bx = clamp((p.x - bc.x) * fs, -0.09, 0.09);
+		float by = bc.y - 2.2 * bx * bx + slant * bx;
+		float bd = length(vec2((p.x - bc.x) * fs - bx, p.y - by));
+		c = mix(c, brow, fill(bd - 0.024, aa));
 	}
+	// nose: a small soft curve
+	c = mix(c, mix(skin, line, 0.55), fill(arc(p, vec2(0.0, -0.17), 0.045, 9.0) - 0.011, aa));
 	// mouth
 	vec2 mc = vec2(0.0, -0.33);
 	if (mood > 0.5) {
-		// open happy smile (D shape)
-		vec2 q = (p - mc) / vec2(0.15, 0.1);
-		float inside = step(length(q), 1.0) * step(q.y, 0.15);
-		c = mix(c, vec3(0.5, 0.12, 0.14), inside);
-		float tongue = step(length((p - mc - vec2(0.0, -0.06)) / vec2(0.08, 0.04)), 1.0) * inside;
-		c = mix(c, vec3(0.9, 0.42, 0.45), tongue);
+		vec2 q = (p - mc) / vec2(0.16, 0.12);
+		float d = (length(q) - 1.0) * 0.12;
+		float inside = fill(d, aa) * step(q.y, 0.1);
+		c = mix(c, vec3(0.55, 0.15, 0.17), inside);
+		float tongue = fill(length((p - mc - vec2(0.0, -0.07)) / vec2(0.09, 0.04)) - 1.0, 0.05) * inside;
+		c = mix(c, vec3(0.92, 0.45, 0.48), tongue);
 	} else {
-		float curve = mood < -0.5 ? -1.0 : 1.0;
-		float x = clamp(p.x - mc.x, -0.11, 0.11);
-		float y = mc.y + curve * (x * x * 4.0 - 0.03);
-		float d = length(vec2(p.x - mc.x - x, p.y - y));
-		c = mix(c, vec3(0.45, 0.16, 0.15), 1.0 - smoothstep(0.016, 0.016 + aa, d));
+		float k = mood < -0.5 ? -4.0 : 4.5;
+		c = mix(c, vec3(0.6, 0.25, 0.24), fill(arc(p, mc, 0.1, k) - 0.014, aa));
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.6;
-	RIM = 0.25;
+	RIM = 0.2;
 	RIM_TINT = 0.5;
 }
 """
@@ -90,7 +96,7 @@ var look_seed := -1
 var shirt := Color("2f8fe0")
 var shorts := Color(0.96, 0.96, 0.97)
 var socks := Color(0.98, 0.98, 0.99)
-var shoes := Color(0.96, 0.96, 0.98)
+var shoes := Color(0.2, 0.24, 0.33)
 ## Long sleeves / trousers: alpha 0 = bare skin.
 var sleeves := Color(0, 0, 0, 0)
 var trousers := Color(0, 0, 0, 0)
@@ -241,6 +247,27 @@ func play(name: String, blend := 0.2) -> void:
 	_base = name
 	if reaction == "":
 		anim.play(name, blend)
+
+
+## World positions of the hands (after IK).
+func right_hand() -> Vector3:
+	return _bone_pos("hand_r")
+
+
+func left_hand() -> Vector3:
+	return _bone_pos("hand_l")
+
+
+var hand_l_world: Vector3:
+	get:
+		return left_hand()
+
+
+func _bone_pos(bone: String) -> Vector3:
+	if skeleton == null:
+		return global_position
+	var i := skeleton.find_bone(bone)
+	return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
 
 
 ## Arms reach for world points (rackets, bats); weight 0 = animation only.

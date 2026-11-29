@@ -1,6 +1,6 @@
 class_name TennisCourt
 extends Node3D
-## Outdoor hard court in a small, sunny stadium. Real dimensions (metres):
+## Grass court in a green, roofed stadium (sunny). Real dimensions (metres):
 ## 23.77 x 10.97 doubles court, net along z = 0, near baseline at z = +11.885.
 
 const HALF_L := 11.885
@@ -31,35 +31,6 @@ static func in_service_box(p: Vector3, server_side: int, deuce: bool) -> bool:
 	return signf(p.x) == box_x and absf(p.x) <= HALF_W_SINGLES + 0.03
 
 
-const COURT_SHADER := """
-shader_type spatial;
-render_mode specular_schlick_ggx;
-uniform vec3 inner : source_color = vec3(0.19, 0.44, 0.74);
-uniform vec3 outer : source_color = vec3(0.21, 0.53, 0.38);
-varying vec3 wpos;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-void fragment() {
-	vec2 p = wpos.xz;
-	bool in_court = abs(p.x) < 5.485 && abs(p.y) < 11.885;
-	vec3 c = in_court ? inner : outer;
-	// acrylic surface: fine sandy grain + slightly worn behind the baselines
-	float aa = clamp(1.0 - length(fwidth(p)) * 30.0, 0.0, 1.0);
-	c *= 1.0 + (noise(p * 90.0) - 0.5) * 0.1 * aa + (noise(p * 2.0) - 0.5) * 0.05;
-	// scuffed, faded patches where players stand: behind the baselines and at the T
-	float wear = (1.0 - smoothstep(0.0, 2.2, abs(abs(p.y) - 12.6))) * (1.0 - smoothstep(0.5, 3.5, abs(p.x)));
-	wear += (1.0 - smoothstep(0.0, 1.2, length(vec2(p.x, abs(p.y) - 6.4)))) * 0.5;
-	wear *= 0.6 + noise(p * 3.0) * 0.8;
-	c = mix(c, mix(c, vec3(dot(c, vec3(0.33))), 0.35) * 1.18, clamp(wear, 0.0, 1.0) * 0.55);
-	ALBEDO = c;
-	ROUGHNESS = 0.7;
-	SPECULAR = 0.35;
-}
-"""
 
 const NET_SHADER := """
 shader_type spatial;
@@ -74,44 +45,297 @@ void fragment() {
 """
 
 
+
+## Grass court: mowed stripes across the court, lighter inside the lines,
+## worn patches behind the baselines and at the T, fine grain.
+const GRASS_COURT := """
+shader_type spatial;
+render_mode diffuse_lambert_wrap;
+varying vec3 wp;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wp.xz;
+	// mowing stripes ~1.5 m wide across the court; the far side of each band
+	// looks lighter, like real cut grass
+	float band = mod(floor((p.y + 120.0) / 1.49), 2.0);
+	vec3 dark = vec3(0.17, 0.44, 0.11);
+	vec3 light = vec3(0.33, 0.66, 0.19);
+	vec3 c = mix(dark, light, band);
+	bool inside = abs(p.x) < 5.5 && abs(p.y) < 11.9;
+	if (!inside) c *= 0.92;
+	// grain and soft clumps
+	c *= 0.93 + noise(p * 6.0) * 0.1 + noise(p * 60.0) * 0.05;
+	// worn, sandy patches where players stand
+	float wear = (1.0 - smoothstep(0.0, 1.9, abs(abs(p.y) - 12.3))) * (1.0 - smoothstep(0.8, 3.6, abs(p.x)));
+	wear += (1.0 - smoothstep(0.0, 1.0, length(vec2(p.x, abs(p.y) - 6.4)))) * 0.35;
+	wear *= 0.55 + noise(p * 2.5) * 0.9;
+	c = mix(c, vec3(0.58, 0.55, 0.36), clamp(wear, 0.0, 1.0) * 0.55);
+	ALBEDO = c;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.25;
+}
+"""
+
+const GREEN := Color("1f7a3a")
+const GREEN_DARK := Color("145a2a")
+const GREEN_LIGHT := Color("3aa45a")
+
+
 func _ready() -> void:
 	_environment()
 	_ground()
 	_lines()
 	_net()
-	_surroundings()
-	_extras()
+	_stadium()
+	_officials()
+	_scenery()
 
 
 func _environment() -> void:
-	Look.setup(self, "day", 60.0)
+	var sun := Look.setup(self, "day", 70.0)
+	sun.rotation = Vector3(deg_to_rad(-52), deg_to_rad(-35), 0)
 
 
 func _ground() -> void:
-	# lush lawn around the stadium (same natural grass as the cricket ground)
-	var lawn := MeshInstance3D.new()
+	var g := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(220, 220)
-	lawn.mesh = pm
-	lawn.material_override = CricketField._shader_mat(CricketField.GRASS_SHADER)
-	lawn.position.y = -0.02
-	add_child(lawn)
-	# court + run-off area (acrylic)
-	var court := MeshInstance3D.new()
-	var cm := PlaneMesh.new()
-	cm.size = Vector2(HALF_W_DOUBLES * 2 + 7.4, HALF_L * 2 + 13.0)
-	court.mesh = cm
-	court.material_override = CricketField._shader_mat(COURT_SHADER)
-	court.position.y = 0.001
-	add_child(court)
-	# real grass blades on the lawn just outside the walls behind each baseline
-	var rx := HALF_W_DOUBLES + 4.3
-	var rz := HALF_L + 7.1
+	pm.size = Vector2(240, 240)
+	pm.subdivide_width = 4
+	pm.subdivide_depth = 4
+	g.mesh = pm
+	g.material_override = CricketField._shader_mat(GRASS_COURT)
+	add_child(g)
+	# real grass blades on the lawns outside the stadium ends
+	var rx := HALF_W_DOUBLES + 4.6
+	var rz := HALF_L + 7.4
 	var outside := func(x: float, z: float) -> bool:
 		return absf(x) > rx or absf(z) > rz
 	for end: float in [-1.0, 1.0]:
-		add_child(CricketField.blades_node(Rect2(-rx - 3.0, (rz if end > 0 else -rz - 8.0), rx * 2.0 + 6.0, 8.0), outside))
+		add_child(CricketField.blades_node(Rect2(-rx - 4.0, (rz if end > 0 else -rz - 10.0), rx * 2.0 + 8.0, 10.0), outside))
 
+
+func _mat(c: Color, rough := 0.7) -> StandardMaterial3D:
+	return Character.material(c, rough)
+
+
+func _block(size: Vector3, pos: Vector3, c: Color, rough := 0.7) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = _mat(c, rough)
+	mi.position = pos
+	add_child(mi)
+	return mi
+
+
+## Green walls round the run-off, roofed stands on both long sides with the
+## crowd, a smaller stand behind the far baseline, open near end.
+func _stadium() -> void:
+	var rx := HALF_W_DOUBLES + 4.6
+	var rz := HALF_L + 7.4
+	# surround wall with white sponsor names
+	var k := 0
+	for zs: float in [-1.0, 1.0]:
+		for i in 4:
+			var x := lerpf(-rx, rx, (i + 0.5) / 4.0)
+			var xf := Transform3D(Basis(Vector3.UP, PI if zs < 0.0 else 0.0), Vector3(x, 0.55, zs * rz))
+			Props.board(self, xf, Vector3(rx * 0.5 - 0.04, 1.1, 0.18), GREEN, "VECTOR SPORTS" if i % 2 == 0 else Props.BRANDS[(k + 1) % Props.BRANDS.size()])
+			k += 1
+	for xs: float in [-1.0, 1.0]:
+		for i in 6:
+			var z := lerpf(-rz, rz, (i + 0.5) / 6.0)
+			var xf2 := Transform3D(Basis(Vector3.UP, -xs * PI * 0.5), Vector3(xs * rx, 0.55, z))
+			Props.board(self, xf2, Vector3(rz / 3.0 - 0.04, 1.1, 0.18), GREEN, "VECTOR SPORTS" if (i + int(xs > 0.0)) % 2 == 0 else Props.BRANDS[(k + 2) % Props.BRANDS.size()])
+			k += 1
+	# wall caps
+	for zs: float in [-1.0, 1.0]:
+		_block(Vector3(rx * 2.0 + 0.4, 0.08, 0.3), Vector3(0, 1.14, zs * rz), GREEN_LIGHT, 0.5)
+	for xs: float in [-1.0, 1.0]:
+		_block(Vector3(0.3, 0.08, rz * 2.0 + 0.4), Vector3(xs * rx, 1.14, 0), GREEN_LIGHT, 0.5)
+	# long-side stands with roofs
+	for xs: float in [-1.0, 1.0]:
+		_stand(xs, rx, rz)
+	# small stand behind the far baseline
+	_end_stand(rx, rz)
+
+
+func _stand(xs: float, rx: float, rz: float) -> void:
+	var rows := 9
+	var depth := 0.9
+	var rise := 0.6
+	var len := rz * 2.0 + 2.0
+	var x0 := xs * (rx + 0.9)
+	for row in rows:
+		var x := x0 + xs * row * depth
+		var y := 1.2 + row * rise
+		# step (seat row) and riser
+		_block(Vector3(depth, 0.14, len), Vector3(x + xs * depth * 0.5, y, 0), Color("e7ece4") if row % 2 == 0 else Color("d9e0d6"), 0.8)
+		_block(Vector3(0.06, rise, len), Vector3(x, y - rise * 0.5, 0), GREEN, 0.7)
+	var top_x := x0 + xs * rows * depth
+	var top_y := 1.2 + rows * rise
+	# back wall and side walls
+	_block(Vector3(0.3, top_y + 3.2, len + 0.6), Vector3(top_x + xs * 0.15, (top_y + 3.2) * 0.5, 0), GREEN_DARK, 0.8)
+	for zs: float in [-1.0, 1.0]:
+		var sw := MeshInstance3D.new()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var z := zs * (len * 0.5 + 0.15)
+		var a := Vector3(x0, 0, z)
+		var b := Vector3(top_x, 0, z)
+		var c := Vector3(top_x, top_y + 3.2, z)
+		var d := Vector3(x0, 1.4, z)
+		for v: Vector3 in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+		st.generate_normals()
+		sw.mesh = st.commit()
+		var m := _mat(GREEN_DARK, 0.8).duplicate()
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		sw.material_override = m
+		add_child(sw)
+	# roof on slim pillars, sloping towards the court
+	var roof := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(rows * depth + 1.6, 0.15, len + 1.0)
+	roof.mesh = rm
+	roof.material_override = _mat(GREEN_LIGHT, 0.5)
+	roof.position = Vector3((x0 + top_x) * 0.5 - xs * 0.4, top_y + 3.0, 0)
+	roof.rotation.z = xs * 0.12
+	add_child(roof)
+	var trim := _block(Vector3(0.12, 0.35, len + 1.0), Vector3(x0 - xs * 1.15, top_y + 2.55, 0), Color("f2f5ef"), 0.5)
+	trim.rotation.z = xs * 0.12
+	for i in 7:
+		var z2 := lerpf(-len * 0.5, len * 0.5, i / 6.0)
+		_block(Vector3(0.14, 3.2, 0.14), Vector3(top_x - xs * 0.25, top_y + 1.6, z2), Color("f2f5ef"), 0.5) # pillars at the back
+	# crowd: mini toon fans on every row
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41 + int(xs)
+	var seats: Array[Vector3] = []
+	var yaws := PackedFloat32Array()
+	for row in rows:
+		var x := x0 + xs * (row * depth + depth * 0.55)
+		var y := 1.27 + row * rise
+		var z := -len * 0.5 + 0.4
+		while z < len * 0.5 - 0.4:
+			if rng.randf() < 0.86:
+				seats.append(Vector3(x, y, z + rng.randf_range(-0.05, 0.05)))
+				yaws.append(xs * PI * 0.5)
+			z += 0.62
+	Crowd.build(self, seats, yaws, 41 + int(xs))
+
+
+func _end_stand(rx: float, rz: float) -> void:
+	var rows := 4
+	var z0 := -(rz + 0.9)
+	for row in rows:
+		var z := z0 - row * 0.9
+		var y := 1.2 + row * 0.6
+		_block(Vector3(rx * 1.4, 0.14, 0.9), Vector3(0, y, z - 0.45), Color("e7ece4") if row % 2 == 0 else Color("d9e0d6"), 0.8)
+		_block(Vector3(rx * 1.4, 0.6, 0.06), Vector3(0, y - 0.3, z), GREEN, 0.7)
+	_block(Vector3(rx * 1.4 + 0.4, 4.5, 0.3), Vector3(0, 2.25, z0 - rows * 0.9 - 0.15), GREEN_DARK, 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var seats: Array[Vector3] = []
+	var yaws := PackedFloat32Array()
+	for row in rows:
+		var z := z0 - row * 0.9 - 0.5
+		var x := -rx * 0.7 + 0.3
+		while x < rx * 0.7 - 0.3:
+			if rng.randf() < 0.85:
+				seats.append(Vector3(x, 1.27 + row * 0.6, z))
+				yaws.append(PI)
+			x += 0.62
+	Crowd.build(self, seats, yaws, 77)
+	# scoreboard on the back wall of the end stand
+	scoreboard = Props.scoreboard(self, Vector3(rx * 0.95, 4.2, z0 - 1.0), 0.0, Vector2(5.0, 2.2), "VECTOR OPEN", true)
+
+
+var scoreboard: Label3D
+
+
+func set_scoreboard(text: String) -> void:
+	if scoreboard:
+		scoreboard.text = text
+
+
+## Toon officials: umpire seated high at the net, line judges, ball kids.
+func _officials() -> void:
+	# umpire's chair
+	var cx := -(HALF_W_DOUBLES + 1.9)
+	for lx: float in [-0.3, 0.3]:
+		for lz: float in [-0.3, 0.3]:
+			_block(Vector3(0.07, 1.6, 0.07), Vector3(cx + lx, 0.8, lz), Color("f2f5ef"), 0.5)
+	_block(Vector3(0.8, 0.1, 0.8), Vector3(cx, 1.62, 0), GREEN, 0.5)
+	_block(Vector3(0.1, 0.7, 0.8), Vector3(cx - 0.38, 1.98, 0), GREEN, 0.5)
+	_block(Vector3(0.05, 0.05, 0.9), Vector3(cx + 0.15, 1.3, 0), Color("f2f5ef"), 0.5)
+	var ump := _toon(Vector3(cx - 0.05, 1.12, 0), PI * 0.5, Color("f2f2f0"), Color("2b3140"), "Sitting_Idle", 501)
+	ump.shadows = true
+	# line judges by each sideline near the baselines, and behind the baselines
+	var seed := 600
+	for zs: float in [-1.0, 1.0]:
+		for xs: float in [-1.0, 1.0]:
+			_toon(Vector3(xs * (HALF_W_DOUBLES + 3.4), 0, zs * (HALF_L - 1.5)), -xs * PI * 0.5, Color("1f3a5f"), Color("e9e4d6"), "Idle", seed)
+			seed += 1
+		_toon(Vector3(3.4, 0, zs * (HALF_L + 6.2)), 0.0 if zs > 0.0 else PI, Color("1f3a5f"), Color("e9e4d6"), "Idle", seed)
+		seed += 1
+	# ball kids crouched at the net posts
+	for xs: float in [-1.0, 1.0]:
+		var kid := _toon(Vector3(xs * (HALF_W_DOUBLES + 1.4), 0, 0.9 * xs), -xs * PI * 0.5, Color("8d6fd6"), Color(0.2, 0.2, 0.26), "Crouch_Idle", seed, 0.85)
+		seed += 1
+
+
+func _toon(pos: Vector3, yaw: float, shirt: Color, trousers: Color, anim: String, seed: int, sc := 1.0) -> Toon:
+	var t := Toon.new()
+	t.shirt = shirt
+	t.shorts = trousers
+	t.trousers = trousers
+	t.sleeves = Color(0, 0, 0, 0)
+	t.shoes = Color(0.15, 0.15, 0.18)
+	t.look_seed = seed
+	t.shadows = false
+	add_child(t)
+	t.position = pos
+	t.rotation.y = yaw
+	t.scale = Vector3.ONE * sc
+	t.ready.connect(func(): t.play(anim, 0.0), CONNECT_ONE_SHOT)
+	return t
+
+
+## Trees, bushes and rolling hills beyond the open ends.
+func _scenery() -> void:
+	var rz := HALF_L + 7.4
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for i in 40:
+		var end := 1.0 if i % 3 != 0 else -1.0
+		var x := rng.randf_range(-45, 45)
+		var z := end * rng.randf_range(rz + 6.0, rz + 45.0)
+		var s := rng.randf_range(1.3, 2.4)
+		if rng.randf() < 0.3:
+			Nature.pine(self, Vector3(x, 0, z), s * 1.1, i, absf(z) < rz + 22.0)
+		else:
+			Nature.tree(self, Vector3(x, 0, z), s * 1.25, i, absf(z) < rz + 22.0)
+		if i % 3 == 0:
+			Nature.bush(self, Vector3(x + 2.5, 0, z - 1.5), s * 0.8, i)
+	# trees peeking over the long stands too
+	for i in 24:
+		var xs := -1.0 if i % 2 == 0 else 1.0
+		Nature.tree(self, Vector3(xs * rng.randf_range(24.0, 40.0), 0, rng.randf_range(-30.0, 30.0)), rng.randf_range(1.8, 2.8), i)
+	for i in 8:
+		var hill := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		var r := rng.randf_range(20.0, 34.0)
+		hm.radius = r
+		hm.height = r * 2.0
+		hill.mesh = hm
+		hill.material_override = _mat(Color(0.34, 0.58, 0.3).lightened(rng.randf_range(0.0, 0.12)), 1.0)
+		hill.position = Vector3(rng.randf_range(-100, 100), -r * 0.68, (-1.0 if i % 2 == 0 else 1.0) * rng.randf_range(75, 110))
+		add_child(hill)
 
 func _lines() -> void:
 	var white := StandardMaterial3D.new()
@@ -190,164 +414,3 @@ func _net() -> void:
 		add_child(post)
 
 
-func _surroundings() -> void:
-	# low walls round the run-off with sponsor-style panels in our colours
-	var wall_cols := [Color("2b6cb0"), Color("31b8e8"), Color("2b6cb0"), Color("1f5fae")]
-	var rx := HALF_W_DOUBLES + 4.2
-	var rz := HALF_L + 7.0
-	var k := 0
-	for z: float in [-rz, rz]:
-		for i in 6:
-			var x := lerpf(-rx, rx, (i + 0.5) / 6.0)
-			_panel(Vector3(x, 0.5, z), Vector3(rx * 2.0 / 6.0 - 0.1, 1.0, 0.2), wall_cols[k % 4])
-			k += 1
-	for x: float in [-rx, rx]:
-		for i in 8:
-			var z := lerpf(-rz, rz, (i + 0.5) / 8.0)
-			_panel(Vector3(x, 0.5, z), Vector3(0.2, 1.0, rz * 2.0 / 8.0 - 0.1), wall_cols[k % 4])
-			k += 1
-	# stands on the long sides, open ends with trees
-	for side: float in [-1.0, 1.0]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for row in 9:
-			var x0 := side * (rx + 1.0 + row * 1.2)
-			var y0 := 0.6 + row * 0.75
-			var col := Color("24324a") if row % 2 == 0 else Color("8e99a6")
-			var v := [Vector3(x0, y0, -rz), Vector3(x0, y0, rz), Vector3(x0 + side * 1.2, y0, rz), Vector3(x0 + side * 1.2, y0, -rz),
-				Vector3(x0 + side * 1.2, y0 + 0.75, rz), Vector3(x0 + side * 1.2, y0 + 0.75, -rz)]
-			st.set_color(col)
-			for idx in [0, 1, 2, 0, 2, 3]:
-				st.add_vertex(v[idx])
-			st.set_color(Color("8e99a6"))
-			for idx in [3, 2, 4, 3, 4, 5]:
-				st.add_vertex(v[idx])
-		st.generate_normals()
-		var stand := MeshInstance3D.new()
-		stand.mesh = st.commit()
-		var sm := StandardMaterial3D.new()
-		sm.vertex_color_use_as_albedo = true
-		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		sm.roughness = 0.9
-		stand.material_override = sm
-		add_child(stand)
-		_crowd(side, rx, rz)
-	# umpire's chair at the net post
-	var chair := Node3D.new()
-	chair.position = Vector3(-(HALF_W_DOUBLES + 1.8), 0, 0)
-	add_child(chair)
-	for lx: float in [-0.3, 0.3]:
-		for lz: float in [-0.3, 0.3]:
-			var leg := MeshInstance3D.new()
-			var lm := CylinderMesh.new()
-			lm.top_radius = 0.03
-			lm.bottom_radius = 0.04
-			lm.height = 1.8
-			leg.mesh = lm
-			leg.material_override = CricketField._mat(Color("e9edf1"))
-			leg.position = Vector3(lx, 0.9, lz)
-			chair.add_child(leg)
-	var seat := MeshInstance3D.new()
-	var sbm := BoxMesh.new()
-	sbm.size = Vector3(0.8, 0.12, 0.8)
-	seat.mesh = sbm
-	seat.material_override = CricketField._mat(Color("2b6cb0"))
-	seat.position = Vector3(0, 1.85, 0)
-	chair.add_child(seat)
-	var ump := Character.new()
-	ump.shirt = Color("f2f2f2")
-	ump.pants = Color("2b2f36")
-	ump.outfit = "umpire"
-	ump.hand_targets = true
-	chair.add_child(ump)
-	ump.position = Vector3(0, 1.0, 0)
-	ump.rotation.y = -PI * 0.5
-	ump.hand_r_world = chair.position + Vector3(0.3, 2.3, 0.3)
-	ump.hand_l_world = chair.position + Vector3(0.3, 2.3, -0.3)
-	# trees and hills beyond the ends
-	var rng2 := RandomNumberGenerator.new()
-	rng2.seed = 8
-	for i in 26:
-		var end := -1.0 if i % 2 == 0 else 1.0
-		var x := rng2.randf_range(-40, 40)
-		var z := end * rng2.randf_range(rz + 8, rz + 40)
-		var s := rng2.randf_range(1.2, 2.4)
-		if rng2.randf() < 0.3:
-			Nature.pine(self, Vector3(x, 0, z), s * 1.1, i, absf(z) < rz + 20.0)
-		else:
-			Nature.tree(self, Vector3(x, 0, z), s * 1.2, i, absf(z) < rz + 20.0)
-		if i % 3 == 0:
-			Nature.bush(self, Vector3(x + 2.5, 0, z - 1.5), s * 0.8, i)
-	for i in 7:
-		var hill := MeshInstance3D.new()
-		var hm := SphereMesh.new()
-		var r := rng2.randf_range(18.0, 30.0)
-		hm.radius = r
-		hm.height = r * 2.0
-		hill.mesh = hm
-		hill.material_override = CricketField._mat(Color(0.33, 0.55, 0.28).lightened(rng2.randf_range(0.0, 0.1)), 1.0)
-		hill.position = Vector3(rng2.randf_range(-90, 90), -r * 0.7, (-1.0 if i % 2 == 0 else 1.0) * rng2.randf_range(70, 100))
-		add_child(hill)
-
-
-func _panel(pos: Vector3, size: Vector3, c: Color) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = CricketField._mat(c, 0.5)
-	mi.position = pos
-	add_child(mi)
-
-
-## Seated spectators on one long side (shared Crowd builder).
-func _crowd(side: float, rx: float, rz: float) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41 + int(side)
-	var seats: Array[Vector3] = []
-	var yaws := PackedFloat32Array()
-	for row in 9:
-		var x := side * (rx + 1.55 + row * 1.2)
-		var y := 0.6 + row * 0.75
-		var z := -rz + 0.5
-		while z < rz - 0.5:
-			if rng.randf() < 0.88:
-				seats.append(Vector3(x, y, z + rng.randf_range(-0.06, 0.06)))
-				yaws.append(side * PI * 0.5)
-			z += 0.62
-	Crowd.build(self, seats, yaws, 41 + int(side))
-
-
-## Officials, ball kids, sponsor boards and the scoreboard.
-var scoreboard: Label3D
-
-
-func _extras() -> void:
-	var rx := HALF_W_DOUBLES + 4.2
-	var rz := HALF_L + 7.0
-	# sponsor names on the end walls (facing the court)
-	for zs: float in [-1.0, 1.0]:
-		for i in 3:
-			var x := lerpf(-rx, rx, (i * 2 + 1) / 6.0)
-			var xf := Transform3D(Basis(Vector3.UP, PI if zs < 0 else 0.0), Vector3(x, 0.5, zs * (rz - 0.12)))
-			Props.board(self, xf, Vector3(rx * 2.0 / 3.0 - 0.3, 0.8, 0.06), Color("1f5fae") if i != 1 else Color("31b8e8"), Props.BRANDS[(i + (3 if zs > 0 else 0)) % Props.BRANDS.size()])
-	# line judges: by the sidelines near each baseline, and behind the baselines
-	var seed := 300
-	for zs: float in [-1.0, 1.0]:
-		for xs: float in [-1.0, 1.0]:
-			Props.official(self, Vector3(xs * (HALF_W_DOUBLES + 2.6), 0, zs * (HALF_L - 2.0)), Vector3(0, 0, zs * (HALF_L - 2.0)), Color("1f3a5f"), seed)
-			seed += 1
-		Props.official(self, Vector3(3.2, 0, zs * (HALF_L + 5.8)), Vector3(3.2, 0, 0), Color("1f3a5f"), seed)
-		seed += 1
-	# ball kids crouched at the net posts
-	for xs: float in [-1.0, 1.0]:
-		var kid := Props.official(self, Vector3(xs * (HALF_W_DOUBLES + 1.3), 0, 0.9 * xs), Vector3(0, 0, 0.9 * xs), Color("8d6fd6"), seed, 0.72)
-		kid.crouch = 0.12
-		seed += 1
-	# scoreboard behind the far baseline
-	scoreboard = Props.scoreboard(self, Vector3(-rx + 3.5, 4.2, -rz - 2.5), 0.0, Vector2(6.0, 2.6))
-
-
-func set_scoreboard(text: String) -> void:
-	if scoreboard:
-		scoreboard.text = text

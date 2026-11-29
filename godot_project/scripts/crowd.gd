@@ -29,7 +29,43 @@ void fragment() {
 }
 """
 
+const HEAD_SHADER := """
+shader_type spatial;
+render_mode diffuse_lambert_wrap;
+global uniform float crowd_excite;
+varying float idv;
+void vertex() {
+	float id = INSTANCE_CUSTOM.x;
+	float cheer = step(0.82, fract(id * 7.31));
+	float e = clamp(crowd_excite, 0.0, 1.0);
+	float speed = 2.0 + cheer * 4.0 + e * 5.0;
+	float amp = 0.015 + cheer * 0.05 + e * (0.12 + fract(id * 3.1) * 0.1);
+	float hop = sin(TIME * speed + id * 31.0) * amp;
+	VERTEX.y += max(hop, -0.01) / max(length(MODEL_MATRIX[1].xyz), 0.001);
+	idv = id;
+}
+float fill(float d, float aa) { return 1.0 - smoothstep(-aa, aa, d); }
+void fragment() {
+	// tiny painted face on the front of the egg head (front = u 0.5)
+	vec2 p = vec2((UV.x - 0.5) * 6.2832, (0.5 - UV.y) * 3.1416);
+	float aa = max(fwidth(p.x), fwidth(p.y));
+	vec3 c = COLOR.rgb;
+	float happy = step(0.5, fract(idv * 5.13)) + clamp(crowd_excite, 0.0, 1.0);
+	for (int s = -1; s <= 1; s += 2) {
+		vec2 ec = vec2(0.27 * float(s), 0.06);
+		c = mix(c, vec3(0.1, 0.08, 0.08), fill(length((p - ec) / vec2(0.07, 0.11)) - 1.0, aa * 8.0));
+	}
+	vec2 mc = vec2(0.0, -0.3);
+	float x = clamp(p.x, -0.12, 0.12);
+	float d = length(vec2(p.x - x, p.y - (mc.y + 4.0 * x * x)));
+	c = mix(c, vec3(0.55, 0.2, 0.2), fill(d - 0.03, aa) * (0.7 + 0.3 * min(happy, 1.0)));
+	ALBEDO = c;
+	ROUGHNESS = 0.7;
+}
+"""
+
 static var _mat: ShaderMaterial
+static var _head_mat: ShaderMaterial
 static var _excite := 0.0
 static var _ticker: Ticker
 
@@ -39,22 +75,23 @@ static func build(parent: Node, seats: Array[Vector3], yaws: PackedFloat32Array,
 	_ensure_global()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
+	# mini toon fans: rounded shirt body, egg head with a painted face, hair cap
 	var body := CapsuleMesh.new()
-	body.radius = 0.2
-	body.height = 0.62
-	body.radial_segments = 8
-	body.rings = 2
+	body.radius = 0.17
+	body.height = 0.5
+	body.radial_segments = 10
+	body.rings = 3
 	var head := SphereMesh.new()
-	head.radius = 0.135
-	head.height = 0.27
-	head.radial_segments = 10
-	head.rings = 6
+	head.radius = 0.16
+	head.height = 0.32
+	head.radial_segments = 16
+	head.rings = 10
 	var hair := SphereMesh.new()
-	hair.radius = 0.145
-	hair.height = 0.17
+	hair.radius = 0.168
+	hair.height = 0.2
 	hair.is_hemisphere = true
-	hair.radial_segments = 10
-	hair.rings = 4
+	hair.radial_segments = 14
+	hair.rings = 5
 	var mms: Array[MultiMesh] = []
 	for mesh: Mesh in [body, head, hair]:
 		var m := MultiMesh.new()
@@ -69,18 +106,19 @@ static func build(parent: Node, seats: Array[Vector3], yaws: PackedFloat32Array,
 		var face := Basis(Vector3.UP, yaws[i]).scaled(Vector3.ONE * scale)
 		var lean := Basis(Vector3.FORWARD, rng.randf_range(-0.08, 0.08))
 		var id := Color(rng.randf() * 100.0, 0, 0, 0)
-		mms[0].set_instance_transform(i, Transform3D(face * lean, p + Vector3(0, 0.36, 0) * scale))
+		var egg := face * Basis.from_scale(Vector3(0.88, 1.15, 0.92))
+		mms[0].set_instance_transform(i, Transform3D(face * lean, p + Vector3(0, 0.3, 0) * scale))
 		mms[0].set_instance_color(i, SHIRTS[rng.randi() % SHIRTS.size()])
-		mms[1].set_instance_transform(i, Transform3D(face, p + Vector3(0, 0.82, 0) * scale))
+		mms[1].set_instance_transform(i, Transform3D(egg, p + Vector3(0, 0.72, 0) * scale))
 		mms[1].set_instance_color(i, SKINS[rng.randi() % SKINS.size()])
-		mms[2].set_instance_transform(i, Transform3D(face, p + Vector3(0, 0.86, 0) * scale))
+		mms[2].set_instance_transform(i, Transform3D(egg.rotated(face * Vector3.RIGHT, -0.25), p + Vector3(0, 0.76, 0.02) * scale))
 		mms[2].set_instance_color(i, HAIRS[rng.randi() % HAIRS.size()])
 		for m in mms:
 			m.set_instance_custom_data(i, id)
 	for m in mms:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = m
-		mi.material_override = _mat
+		mi.material_override = _head_mat if m == mms[1] else _mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 	if _ticker == null or not is_instance_valid(_ticker):
@@ -99,6 +137,10 @@ static func _ensure_global() -> void:
 		sh.code = SHADER
 		_mat = ShaderMaterial.new()
 		_mat.shader = sh
+		var hs := Shader.new()
+		hs.code = HEAD_SHADER
+		_head_mat = ShaderMaterial.new()
+		_head_mat.shader = hs
 
 
 class Ticker:

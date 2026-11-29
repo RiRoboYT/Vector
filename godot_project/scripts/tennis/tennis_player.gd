@@ -1,18 +1,20 @@
 class_name TennisPlayer
 extends Node3D
-## One doubles player: a Character with a racket. Moves on its own (Wii-style)
+## One doubles player: a Toon (rigged, animated) with a racket. Moves on its own (Wii-style)
 ## and plays forehand / backhand / serve swing animations.
 ## team 0 = near side (z > 0, faces -Z), team 1 = far side (faces +Z).
 
 const RUN_SPEED := 6.0
 const ACCEL := 14.0
-const SHOULDER_H := 1.38
+const SC := 1.2 # toon size on court
+const SHOULDER_H := 0.9 * SC
+const REACH := 0.34 * SC
 
 var team := 0
 var slot := 0
 var name_ := ""
 var pid := "" # controlling phone ("" = computer)
-var character: Character
+var character: Toon
 var racket: Node3D
 var target := Vector3.ZERO
 var vel := Vector3.ZERO
@@ -30,13 +32,14 @@ func setup(p_team: int, p_slot: int, shirt: Color, p_name: String) -> void:
 	team = p_team
 	slot = p_slot
 	name_ = p_name
-	character = Character.new()
+	character = Toon.new()
 	character.shirt = shirt
-	character.pants = Color(0.96, 0.96, 0.96)
-	character.outfit = "tennis"
+	character.shorts = Color(0.97, 0.97, 0.98)
+	character.socks = Color(0.98, 0.98, 0.99)
+	character.shoes = shirt.darkened(0.35)
 	character.look_seed = Character.seed_for(p_name) if p_name != "" else -1
-	character.hand_targets = true
 	add_child(character)
+	character.scale = Vector3.ONE * SC
 	racket = _make_racket()
 	add_child(racket)
 	racket.top_level = true
@@ -120,54 +123,64 @@ func _process(delta: float) -> void:
 	global_position += vel * delta
 	var sp := vel.length()
 	var c := character
-	c.global_position = global_position
-	c.rotation.y = 0.0 if team == 0 else PI
-	c.step_phase += sp * delta / 0.75 * PI
-	c.walk_amount = clampf(sp / 3.0, 0.0, 1.0)
-	c.crouch = lerpf(c.crouch, 0.07 if swing_kind == "" else 0.12, 1.0 - exp(-delta * 8.0))
-	c.lean = lerpf(c.lean, 0.12 + clampf(sp / RUN_SPEED, 0.0, 1.0) * 0.15, 1.0 - exp(-delta * 8.0))
+	if c.anim == null:
+		return
+	# face the net; turn a little into the run when moving fast
+	var face := 0.0 if team == 0 else PI
+	var yaw := face
+	if sp > 1.2 and swing_kind == "":
+		var run_yaw := atan2(-vel.x, -vel.z)
+		yaw = lerp_angle(face, run_yaw, clampf((sp - 1.2) / 3.0, 0.0, 0.75))
+	c.rotation.y = lerp_angle(c.rotation.y, yaw, 1.0 - exp(-delta * 10.0))
+	c.play("Sprint" if sp > 4.0 else ("Jog_Fwd" if sp > 0.7 else "Idle"))
+	if c.anim.current_animation in ["Jog_Fwd", "Sprint"]:
+		c.anim.speed_scale = clampf(sp / (4.5 if sp > 4.0 else 2.6), 0.6, 1.5)
+	else:
+		c.anim.speed_scale = 1.0
 
-	# --- swing animation
+	# --- swing animation (arms by IK, racket placed in the hand)
 	if swing_kind != "":
 		swing_t += delta * swing_speed
 		if swing_t >= 1.0:
 			swing_kind = ""
 			swing_t = 0.0
-	var basis := c.global_basis
-	var sh := global_position + basis * Vector3(0.27, SHOULDER_H, 0)
+	var basis := Basis(Vector3.UP, face)
+	var sh := global_position + basis * Vector3(0.16 * SC, SHOULDER_H, 0)
 	var hand_r: Vector3
 	var hand_l: Vector3
 	var head_dir: Vector3 # direction the racket points from the hand
 	match swing_kind:
 		"fh", "bh":
 			var side := 1.0 if swing_kind == "fh" else -1.0
-			# angle around the body: back (behind the hitting side) -> across the front
+			# around the body: back (behind the hitting side) -> across the front
 			var e := ease(swing_t, -1.8)
-			var ang := lerpf(deg_to_rad(-120.0), deg_to_rad(80.0), e) # 0 = straight ahead
-			var h := lerpf(0.95, 1.3, e) # low to high (topspin brush)
+			var ang := lerpf(deg_to_rad(-120.0), deg_to_rad(80.0), e)
+			var h := lerpf(-0.12, 0.12, e) # low to high (topspin brush)
 			var dir := basis * Vector3(sin(ang) * side, 0, -cos(ang)).normalized()
-			hand_r = global_position + Vector3(0, h, 0) + dir * 0.62 + basis * Vector3(0.2 * side, 0, 0)
-			head_dir = (dir + Vector3(0, 0.1, 0)).normalized()
-			hand_l = hand_r + basis * Vector3(-0.12, -0.05, 0.05) if swing_kind == "bh" else global_position + basis * Vector3(-0.35, 1.05, -0.35)
-			c.lean = 0.2
+			var pivot := global_position + basis * Vector3(0.16 * SC * side, SHOULDER_H, 0)
+			hand_r = pivot + dir * REACH * 0.95 + Vector3(0, h * SC, 0)
+			head_dir = (dir + Vector3(0, 0.15, 0)).normalized()
+			hand_l = hand_r + basis * Vector3(-0.08, -0.03, 0.05) * SC if swing_kind == "bh" else global_position + basis * Vector3(-0.22, 0.8, -0.2) * SC
 		"serve":
 			var e2 := ease(swing_t, -1.6)
-			var a := lerpf(deg_to_rad(-200.0), deg_to_rad(40.0), e2) # behind the back -> over the top -> down
+			var a := lerpf(deg_to_rad(-200.0), deg_to_rad(40.0), e2)
 			var up := Vector3(0, cos(a), 0) * -1.0
 			var fwd := basis * Vector3(0, 0, -1) * sin(a) * -1.0
-			hand_r = sh + (up + fwd).normalized() * 0.6
+			hand_r = sh + (up + fwd).normalized() * REACH
 			head_dir = (hand_r - sh).normalized()
-			hand_l = global_position + basis * Vector3(-0.3, 1.1, -0.3)
+			hand_l = global_position + basis * Vector3(-0.2, 0.85, -0.2) * SC
 		_:
 			# ready position, or the toss before a serve
-			hand_r = global_position + basis * Vector3(0.42, 0.98 - c.crouch, -0.3)
-			head_dir = (basis * Vector3(0.55, 0.75, -0.35)).normalized()
-			hand_l = global_position + basis * Vector3(-0.15, 1.0 + serve_toss * 1.0, -0.4 - serve_toss * 0.1)
+			hand_r = global_position + basis * Vector3(0.24, 0.66, -0.22) * SC
+			head_dir = (basis * Vector3(0.45, 0.8, -0.4)).normalized()
+			hand_l = global_position + basis * Vector3(-0.1, 0.68 + serve_toss * 0.5, -0.24 - serve_toss * 0.05) * SC
 	if c.reaction != "":
+		c.set_hands(hand_r, hand_l, 0.0)
 		hand_r = c.right_hand()
 		head_dir = Vector3(0, 1, 0)
-	c.hand_r_world = hand_r
-	c.hand_l_world = hand_l
+	else:
+		c.set_hands(hand_r, hand_l, 1.0)
+		hand_r = c.right_hand()
 	# racket: grip in the hand, head pointing along head_dir (local -Z)
 	var z := -head_dir.normalized()
 	var x := Vector3.UP.cross(z)
@@ -175,4 +188,4 @@ func _process(delta: float) -> void:
 		x = basis * Vector3.RIGHT
 	x = x.normalized()
 	var y := z.cross(x)
-	racket.global_transform = Transform3D(Basis(x, y, z).scaled(Vector3.ONE * 1.25), hand_r) # chunky, readable on a TV
+	racket.global_transform = Transform3D(Basis(x, y, z), hand_r)
