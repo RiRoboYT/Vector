@@ -220,6 +220,8 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 	sun.light_angular_distance = 1.0
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.2
+	sun.shadow_normal_bias = 2.5 # no speckled self-shadowing on smooth characters
+	sun.shadow_bias = 0.03
 	sun.directional_shadow_max_distance = shadow_distance
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var r: Vector3 = p.sun_rot
