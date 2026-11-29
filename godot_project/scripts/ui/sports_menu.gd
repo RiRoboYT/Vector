@@ -48,13 +48,9 @@ func _init() -> void:
 		Look.set_quality((Look.get_quality() + 1) % 3)
 		gfx_btn.text = "Graphics: " + Look.NAMES[Look.get_quality()])
 	add_child(gfx_btn)
-	snd_btn = PillButton.new(_snd_text(), Vector2(230, 66))
+	snd_btn = PillButton.new("Sound", Vector2(230, 66))
 	snd_btn.font_size = 24
-	snd_btn.pressed.connect(func():
-		var v := Sfx.get_volume()
-		Sfx.set_volume(1.0 if v <= 0.01 else snapped(v - 0.25, 0.25))
-		snd_btn.text = _snd_text()
-		Sfx.click())
+	snd_btn.pressed.connect(func(): done.emit("sound"))
 	add_child(snd_btn)
 	stats_btn = PillButton.new("Session stats", Vector2(250, 66))
 	stats_btn.font_size = 24
@@ -62,9 +58,6 @@ func _init() -> void:
 	add_child(stats_btn)
 
 
-static func _snd_text() -> String:
-	var v := Sfx.get_volume()
-	return "Sound: Off" if v <= 0.01 else "Sound: %d%%" % roundi(v * 100.0)
 
 
 func _process(delta: float) -> void:

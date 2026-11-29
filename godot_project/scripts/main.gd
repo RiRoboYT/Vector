@@ -212,6 +212,10 @@ func go_sports() -> void:
 	s.done.connect(func(a):
 		if a == "back":
 			go_home()
+		elif a == "sound":
+			var so := SoundScreen.new()
+			so.done.connect(func(_x): go_sports())
+			_switch(so)
 		elif a == "stats":
 			var st := StatsScreen.new()
 			st.done.connect(func(_x): go_sports())
@@ -695,6 +699,7 @@ func _switch(node: Node) -> void:
 		if _screen:
 			_screen.queue_free()
 		_screen = node
+		_update_audio(node)
 		PillButton.reset_stagger()
 		_update_backdrop(node)
 		if node is Control:
@@ -710,6 +715,29 @@ func _switch(node: Node) -> void:
 		tw.tween_property(_fade, "color:a", 0.0, 0.25)
 	else:
 		tw.tween_property(_wipe, "progress", 2.0, 0.34).from(1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## Menu music in the menus; each sport has its own sound: a crowd in the
+## stadiums, birds in the park, a funky groove in the bowling alley.
+func _update_audio(node: Node) -> void:
+	if node is Screen:
+		Sfx.music("menu")
+		Sfx.ambience("")
+	elif node is BowlingGame:
+		Sfx.music("alley")
+		Sfx.ambience("")
+	elif node is TTGame:
+		Sfx.music("")
+		Sfx.ambience("park")
+	elif node is CricketGame:
+		Sfx.music("")
+		Sfx.ambience("stadium", 1.0)
+	elif node is TennisGame:
+		Sfx.music("")
+		Sfx.ambience("stadium", 0.55) # tennis crowds hush during points
+	elif node is FenceGame:
+		Sfx.music("")
+		Sfx.ambience("stadium", 0.7)
 
 
 ## Live 3D island behind the menus; removed while a game is running.

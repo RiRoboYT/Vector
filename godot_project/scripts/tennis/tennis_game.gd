@@ -616,6 +616,8 @@ func _point_to(team: int, call: String) -> void:
 	_t = 0.0
 	ball.kill()
 	var res := score.point_to(team)
+	if call in ["Out!", "Net!", "Double fault"]:
+		Sfx.crowd("groan", 0.75) # "ohh..."
 	if call == "Ace!" and server and server.pid != "":
 		SessionStats.add("Tennis", "aces", server.name_)
 	replay.mark(float({"Ace!": 3.0, "Winner!": 2.2}.get(call, 1.0)) + (1.0 if res != "point" else 0.0), "%s · %s" % [team_names[team], call])

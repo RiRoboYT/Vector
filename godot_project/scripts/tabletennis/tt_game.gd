@@ -549,6 +549,8 @@ func _point_to(team: int, call: String) -> void:
 	_t = 0.0
 	ball.kill()
 	var res := score.point_to(team)
+	if call in ["Out!", "Net!", "Double fault"]:
+		Sfx.crowd("groan", 0.75) # "ohh..."
 	for p in players:
 		if p.pid != "":
 			SessionStats.best("Table Tennis", "longest_rally", p.name_, _rally)

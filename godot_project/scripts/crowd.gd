@@ -129,6 +129,10 @@ static func build(parent: Node, seats: Array[Vector3], yaws: PackedFloat32Array,
 ## Big moment: the crowd jumps up and cheers, then settles over ~3 s.
 static func cheer(amount := 1.0) -> void:
 	_excite = maxf(_excite, amount)
+	if amount >= 0.7:
+		Sfx.crowd("cheer", amount)
+	elif amount >= 0.2:
+		Sfx.crowd("applause", 0.4 + amount)
 
 
 static func _ensure_global() -> void:
