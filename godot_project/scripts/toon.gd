@@ -10,6 +10,9 @@ extends Node3D
 const SKINS := [Color(1.0, 0.85, 0.72), Color(0.97, 0.78, 0.62), Color(0.86, 0.64, 0.47), Color(0.7, 0.5, 0.35), Color(0.52, 0.36, 0.25), Color(0.4, 0.27, 0.19)]
 const HAIRS := [Color(0.12, 0.09, 0.08), Color(0.25, 0.15, 0.09), Color(0.42, 0.25, 0.13), Color(0.66, 0.36, 0.17), Color(0.88, 0.7, 0.4), Color(0.6, 0.58, 0.56)]
 const STYLES := ["short", "spiky", "ponytail", "bob", "buns", "curly"]
+const BOY_HAIR := ["short", "spiky", "curly"]
+const GIRL_HAIR := ["ponytail", "bob", "buns", "curly"]
+const GIRL_BUILD := 0.86 # chest / shoulders / arms (head kept the same size)
 const PELVIS_SCALE := 0.5 # pelvis height vs the animation skeleton
 const FACE_SHADER := """
 shader_type spatial;
@@ -19,6 +22,8 @@ uniform vec3 brow : source_color = vec3(0.2, 0.12, 0.08);
 uniform float blink = 0.0;   // 0 open .. 1 closed
 uniform float mood = 0.0;    // -1 sad .. 0 neutral .. 1 happy
 uniform float look_x = 0.0;  // pupils left/right
+uniform float lashes = 0.0;  // 1 = eyelashes
+uniform vec3 lip : source_color = vec3(0.6, 0.25, 0.24);
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
 // distance to a parabola-ish arc y = c.y + k*(x-c.x)^2 over |x-c.x| < w
 float arc(vec2 p, vec2 c, float w, float k) {
@@ -57,6 +62,21 @@ void fragment() {
 		float h1 = length(p - (ic + vec2(0.022, 0.04 * open))) - 0.022 * open;
 		float h2 = length(p - (ic + vec2(-0.018, -0.035 * open))) - 0.01 * open;
 		c = mix(c, vec3(1.0), max(fill(h1, aa), fill(h2, aa)) * eye);
+		// eyelashes: two little flicks at the outer top of the eye
+		if (lashes > 0.5 && blink < 0.7) {
+			for (int k = 0; k < 2; k++) {
+				float fk = float(k);
+				vec2 a0 = ec + vec2((0.05 + fk * 0.03) * fs, (0.105 - fk * 0.04) * open * squint);
+				vec2 a1 = a0 + vec2((0.055 + fk * 0.01) * fs, 0.05 - fk * 0.01);
+				c = mix(c, vec3(0.1, 0.07, 0.06), fill(seg(p, a0, a1) - 0.017, aa));
+			}
+			// darker upper lid
+			vec2 lq = (p - ec) / vec2(0.1, 0.145 * open * squint);
+			float lid = abs(length(lq) - 1.0) * 0.1;
+			if (lq.y > 0.15) {
+				c = mix(c, vec3(0.1, 0.07, 0.06), fill(lid - 0.012, aa));
+			}
+		}
 		// closed eye: a gentle curved line
 		if (blink > 0.7) {
 			c = mix(c, line, fill(arc(p, ec + vec2(0.0, -0.01), 0.08, -2.5) - 0.012, aa));
@@ -83,7 +103,7 @@ void fragment() {
 		c = mix(c, vec3(0.92, 0.45, 0.48), tongue);
 	} else {
 		float k = mood < -0.5 ? -4.0 : 4.5;
-		c = mix(c, vec3(0.6, 0.25, 0.24), fill(arc(p, mc, 0.1, k) - 0.014, aa));
+		c = mix(c, lip, fill(arc(p, mc, 0.1, k) - 0.014, aa));
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.6;
@@ -107,6 +127,14 @@ var sleeves := Color(0, 0, 0, 0)
 var trousers := Color(0, 0, 0, 0)
 var shadows := true
 
+## Players' chosen looks this session, keyed by look seed
+## (Character.seed_for(name)): {gender, skin, hair, hair_color, color}.
+static var registered := {}
+
+## Fixed look: {gender: "boy"/"girl", skin: int, hair: String, hair_color: int}.
+## Empty = from look_seed (a registered player, or random).
+var avatar := {}
+var gender := "boy"
 var skin := SKINS[0]
 var hair_color := HAIRS[1]
 var hair_style := "short"
@@ -136,11 +164,33 @@ func _pick_look() -> RandomNumberGenerator:
 		rng.seed = look_seed * 7919 + 17
 	else:
 		rng.randomize()
-	skin = SKINS[rng.randi() % SKINS.size()]
-	hair_color = HAIRS[rng.randi() % HAIRS.size()]
-	hair_style = STYLES[rng.randi() % STYLES.size()]
+	var av: Dictionary = avatar
+	if av.is_empty() and look_seed >= 0:
+		av = registered.get(look_seed, {})
+	if av.is_empty():
+		av = random_avatar("girl" if rng.randf() < 0.5 else "boy", rng)
+	gender = str(av.get("gender", "boy"))
+	skin = SKINS[clampi(int(av.get("skin", 0)), 0, SKINS.size() - 1)]
+	hair_color = HAIRS[clampi(int(av.get("hair_color", 0)), 0, HAIRS.size() - 1)]
+	hair_style = str(av.get("hair", "short"))
 	_next_blink = rng.randf_range(1.0, 3.5)
 	return rng
+
+
+## A random look of the given gender ("boy" / "girl").
+static func random_avatar(g: String, rng: RandomNumberGenerator = null) -> Dictionary:
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var styles: Array = GIRL_HAIR if g == "girl" else BOY_HAIR
+	return {"gender": g, "skin": rng.randi() % SKINS.size(), "hair": styles[rng.randi() % styles.size()],
+		"hair_color": rng.randi() % HAIRS.size()}
+
+
+## The shirt colour a registered player chose (fallback otherwise).
+static func shirt_for(seed: int, fallback: Color) -> Color:
+	var av: Dictionary = registered.get(seed, {})
+	return av.get("color", fallback) if av.has("color") else fallback
 
 
 ## Switch to another person / shirt colour (e.g. the next bowler).
@@ -149,6 +199,11 @@ func set_look(seed: int, p_shirt: Color) -> void:
 		return
 	look_seed = seed
 	shirt = p_shirt
+	relook()
+
+
+## Re-dress after changing avatar / look_seed / shirt.
+func relook() -> void:
 	if model == null:
 		return
 	# undo the glass look first so the new clothes become the solid look
@@ -242,6 +297,16 @@ func _dress() -> void:
 	_face.shader = _face_shader
 	_face.set_shader_parameter("skin", skin)
 	_face.set_shader_parameter("brow", hair_color.darkened(0.25))
+	var girl := gender == "girl"
+	_face.set_shader_parameter("lashes", 1.0 if girl else 0.0)
+	_face.set_shader_parameter("lip", Color(0.8, 0.32, 0.38) if girl else Color(0.6, 0.25, 0.24))
+	# build: a slimmer chest, shoulders and arms for girls (head stays the same)
+	if skeleton:
+		var sp := skeleton.find_bone("spine_03")
+		var nk := skeleton.find_bone("neck_01")
+		if sp >= 0 and nk >= 0:
+			skeleton.set_bone_pose_scale(sp, Vector3.ONE * (GIRL_BUILD if girl else 1.0))
+			skeleton.set_bone_pose_scale(nk, Vector3.ONE / (GIRL_BUILD if girl else 1.0))
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var nm := str(mi.name)
 		if nm.begins_with("Hair_"):

@@ -39,6 +39,9 @@ var raw_pitch := 0.0
 var raw_roll := 0.0
 var packets_per_sec := 0.0
 var latency_ms := -1.0 # phone -> game estimate (half round-trip)
+## Player's swing sensitivity: scales swing speed (gyro / acceleration),
+## not the pointing angles. >1 = gentle swings count as harder.
+var sensitivity := 1.0
 
 var _cal := Vector3.ZERO # yaw0, pitch0, roll0
 var _f_yaw := OneEuroFilter.new(2.5, 4.0)
@@ -56,10 +59,10 @@ func handle_sensor(msg: Dictionary) -> void:
 	raw_orientation = Vector3(float(o.alpha), float(o.beta), float(o.gamma))
 	var a = msg.get("accel")
 	if a is Dictionary:
-		raw_accel = Vector3(float(a.get("x", 0.0)), float(a.get("y", 0.0)), float(a.get("z", 0.0)))
+		raw_accel = Vector3(float(a.get("x", 0.0)), float(a.get("y", 0.0)), float(a.get("z", 0.0))) * sensitivity
 	var g = msg.get("gyro")
 	if g is Dictionary and g.get("beta") != null:
-		raw_gyro = Vector3(float(g.get("beta", 0.0)), float(g.get("gamma", 0.0)), float(g.get("alpha", 0.0)))
+		raw_gyro = Vector3(float(g.get("beta", 0.0)), float(g.get("gamma", 0.0)), float(g.get("alpha", 0.0))) * sensitivity
 	if msg.has("rtt"):
 		latency_ms = float(msg.rtt) * 0.5
 

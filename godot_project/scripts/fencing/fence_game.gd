@@ -33,6 +33,7 @@ var hall: FenceHall
 var fencers: Array[Fencer] = []
 var hud: FenceHud
 var camera: Camera3D
+var replay: Replay
 var names := ["Red", "Green"]
 var touches := [0, 0]
 var phase := Phase.INTRO
@@ -64,6 +65,7 @@ func _ready() -> void:
 		var nm: String = humans[i].name if i < humans.size() else CPU_NAMES[i]
 		f.setup(i, COLORS[i], nm, Character.seed_for(nm))
 		f.pid = humans[i].pid if i < humans.size() else ""
+		f.lefty = i < humans.size() and bool(humans[i].get_meta("left", false))
 		add_child(f)
 		fencers.append(f)
 		names[i] = nm if f.pid != "" else "CPU " + nm
@@ -87,6 +89,7 @@ func _ready() -> void:
 	_setup_split.call_deferred()
 	hud.big_message("First to %d touches" % touches_to, false)
 	_update_board()
+	_start_replay_recording()
 
 
 func is_human(f: Fencer) -> bool:
@@ -141,8 +144,6 @@ func _process(delta: float) -> void:
 	for i in 2:
 		_update_blade(i, delta)
 	_update_camera(delta)
-	if Input.is_key_pressed(KEY_ESCAPE) and phase != Phase.OVER:
-		finished.emit("menu")
 
 
 func _en_garde() -> void:
@@ -386,12 +387,19 @@ func _score(who: Array, call: String) -> void:
 	_t = 0.0
 	for k in who:
 		touches[k] += 1
+		if fencers[k].pid != "":
+			SessionStats.add("Fencing", "touches", fencers[k].name_)
 		hall.flash_lamp(k)
 	for k in 2:
 		fencers[k].character.react("cheer" if k in who else "sad", 1.8)
 		var won: bool = k in who
 		_haptic(fencers[k], "strong" if won else "out")
 	_update_board()
+	var deciding := false
+	for k in who:
+		deciding = deciding or touches[k] >= touches_to
+	replay.mark(2.0 + (2.0 if deciding else 0.0) + (0.5 if who.size() == 1 else 0.0),
+		("%s · %s" % [call, names[who[0]]]) if who.size() == 1 else call)
 	Crowd.cheer(0.8)
 	Sfx.pin_hit(1.0)
 	if who.size() == 1:
@@ -408,11 +416,19 @@ func _score(who: Array, call: String) -> void:
 
 func _finish() -> void:
 	phase = Phase.OVER
+	var names: Array = []
+	for f in fencers:
+		if f.pid != "":
+			names.append(f.name_)
+	SessionStats.match_result("Fencing", names, [fencers[winner()].name_] if fencers[winner()].pid != "" else [])
 	Pad.pointer_visible = true
 	var w := 0 if touches[0] > touches[1] else 1
 	fencers[w].character.react("cheer", 99.0)
 	fencers[1 - w].character.react("sad", 99.0)
-	hud.show_results()
+	replay.play_best(func():
+		fencers[w].character.react("cheer", 99.0)
+		fencers[1 - w].character.react("sad", 99.0)
+		hud.show_results())
 	phone_message.emit({"to": "*", "type": "hint", "text": "Point and press A"})
 
 
@@ -540,3 +556,24 @@ func _setup_split() -> void:
 
 func _exit_tree() -> void:
 	get_viewport().disable_3d = false
+
+
+## Main runs the "everyone tap A or B" skip vote while this is true.
+func skippable() -> bool:
+	return phase == Phase.INTRO or phase == Phase.TOUCH or (replay != null and replay.playing)
+
+
+func skip() -> void:
+	if replay and replay.playing:
+		replay.skip()
+	else:
+		_t = 99.0
+
+
+func _start_replay_recording() -> void:
+	replay = Replay.new()
+	replay.camera = camera
+	add_child(replay)
+	for f in fencers:
+		replay.track_toon(f.character)
+		replay.track(f.sword)

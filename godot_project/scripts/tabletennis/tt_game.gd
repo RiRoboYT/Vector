@@ -31,6 +31,7 @@ var players: Array[TTPlayer] = []
 var hud: TTHud
 var score := TTScore.new()
 var camera: Camera3D
+var replay: Replay
 var team_names := ["Blue", "Orange"]
 
 var phase := Phase.INTRO
@@ -84,6 +85,7 @@ func _ready() -> void:
 	score.setup(points_to, best_of, randi() % 2)
 	_setup_split.call_deferred()
 	hud.big_message("First to %d point%s" % [points_to, "s"] if best_of == 1 else "Best of %d games" % best_of, false)
+	_start_replay_recording()
 
 
 func _make_players() -> void:
@@ -95,6 +97,7 @@ func _make_players() -> void:
 		var nm: String = humans[i].name if i < humans.size() else CPU_NAMES[i]
 		p.setup(i, 0, TEAM_COLORS[i], nm)
 		p.pid = humans[i].pid if i < humans.size() else ""
+		p.lefty = i < humans.size() and bool(humans[i].get_meta("left", false))
 		add_child(p)
 		players.append(p)
 		team_names[i] = nm if p.pid != "" else "CPU " + nm
@@ -153,7 +156,7 @@ func _process(delta: float) -> void:
 			if _t > 2.2:
 				_setup_point()
 		Phase.SERVE:
-			ball.hold(server.character.left_hand() + Vector3(0, 0.04, 0))
+			ball.hold(server.toss_hand() + Vector3(0, 0.04, 0))
 			if not is_human(server) and _t > 1.0:
 				_toss()
 		Phase.TOSS:
@@ -165,8 +168,6 @@ func _process(delta: float) -> void:
 				_after_point()
 	_update_camera(delta)
 	_update_split(delta)
-	if Input.is_key_pressed(KEY_ESCAPE) and phase != Phase.OVER:
-		finished.emit("menu")
 	if not roster or roster.players.is_empty() or roster.players[0].pid == "keyboard":
 		_keyboard()
 
@@ -549,6 +550,13 @@ func _point_to(team: int, call: String) -> void:
 	ball.kill()
 	var res := score.point_to(team)
 	for p in players:
+		if p.pid != "":
+			SessionStats.best("Table Tennis", "longest_rally", p.name_, _rally)
+	if call == "Ace!" and server and server.pid != "":
+		SessionStats.add("Table Tennis", "aces", server.name_)
+	replay.mark((2.0 if call in ["Ace!", "Winner!"] else 1.0) + _rally * 0.25 + (1.0 if res != "point" else 0.0),
+		"%s · %s" % [team_names[team], ("%d-shot rally" % _rally) if _rally >= 6 else call])
+	for p in players:
 		p.character.reaction = "cheer" if p.team == team else "sad"
 	_update_scoreboard()
 	Crowd.cheer(1.0 if res != "point" else (0.7 if _rally >= 6 or call == "Ace!" else 0.3))
@@ -582,8 +590,16 @@ func _after_point() -> void:
 	remove_meta("result")
 	if res == "match":
 		phase = Phase.OVER
+		var names: Array = []
+		var winners: Array = []
+		for p in players:
+			if p.pid != "" and not names.has(p.name_):
+				names.append(p.name_)
+				if p.team == score.winner():
+					winners.append(p.name_)
+		SessionStats.match_result("Table Tennis", names, winners)
 		Pad.pointer_visible = true
-		hud.show_results()
+		replay.play_best(func(): hud.show_results())
 		phone_message.emit({"to": "*", "type": "hint", "text": "Point and press A"})
 		return
 	_setup_point()
@@ -674,3 +690,25 @@ func _update_split(delta: float) -> void:
 
 func _exit_tree() -> void:
 	get_viewport().disable_3d = false
+
+
+## Main runs the "everyone tap A or B" skip vote while this is true.
+func skippable() -> bool:
+	return phase == Phase.INTRO or phase == Phase.POINT_OVER or (replay != null and replay.playing)
+
+
+func skip() -> void:
+	if replay and replay.playing:
+		replay.skip()
+	else:
+		_t = 99.0
+
+
+func _start_replay_recording() -> void:
+	replay = Replay.new()
+	replay.camera = camera
+	add_child(replay)
+	replay.track(ball)
+	for p in players:
+		replay.track_toon(p.character)
+		replay.track(p.racket)

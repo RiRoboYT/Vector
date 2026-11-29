@@ -51,7 +51,7 @@ var page := 0
 func _init() -> void:
 	super()
 	wants_pointer = false
-	phone_hint = "Press A for next"
+	phone_hint = "A = next · B = skip (don't show again)"
 
 
 func _process(delta: float) -> void:
@@ -62,6 +62,10 @@ func _process(delta: float) -> void:
 		_t = 0.0
 		if page >= pages.size():
 			done.emit("ok")
+	elif _t > 0.3 and (Pad.just_pressed(Pad.B) or Input.is_key_pressed(KEY_BACKSPACE)) and page < pages.size():
+		Sfx.click()
+		page = pages.size()
+		done.emit("never") # skip, and don't show this tutorial again
 
 
 func _draw() -> void:
@@ -198,4 +202,7 @@ func _draw() -> void:
 	draw_string(f, Vector2(tx, size.y * 0.33), str(page + 1) + ".  " + p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 46, UI.BLUE)
 	draw_multiline_string(UI.regular(), Vector2(tx, size.y * 0.33 + 64), p[1], HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.49, 28, -1, UI.INK_DARK)
 	var al := 0.5 + 0.5 * sin(_t * 3.5)
-	draw_press_a(size.y - 50, "Next" if page < pages.size() - 1 else finish_text, 0.4 + al * 0.6)
+	draw_press_a(size.y - 70, "Next" if page < pages.size() - 1 else finish_text, 0.4 + al * 0.6)
+	var reg := UI.regular()
+	var skip := "Press B to skip  ·  won't show again"
+	draw_string(reg, Vector2(size.x * 0.5 - reg.get_string_size(skip, 0, -1, 22).x * 0.5, size.y - 26), skip, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.INK_SOFT)

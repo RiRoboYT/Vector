@@ -19,6 +19,8 @@ var name_ := ""
 var pid := "" # controlling phone ("" = computer)
 var character: Toon
 var racket: Node3D
+## Left-handed: racket in the left hand, forehand on the left side.
+var lefty := false
 var target := Vector3.ZERO
 var vel := Vector3.ZERO
 
@@ -36,6 +38,8 @@ func setup(p_team: int, p_slot: int, shirt: Color, p_name: String) -> void:
 	slot = p_slot
 	name_ = p_name
 	character = Toon.new()
+	if p_name != "":
+		shirt = Toon.shirt_for(Character.seed_for(p_name), shirt) # the colour the player chose
 	character.shirt = shirt
 	character.shorts = Color(0.97, 0.97, 0.98)
 	character.socks = Color(0.98, 0.98, 0.99)
@@ -106,6 +110,8 @@ void fragment() {
 
 
 func start_swing(kind: String, speed := 2.6) -> void:
+	if lefty and (kind == "fh" or kind == "bh"):
+		kind = "bh" if kind == "fh" else "fh" # the game picks the side for a right-hander
 	swing_kind = kind
 	swing_t = 0.0
 	swing_speed = speed
@@ -148,13 +154,14 @@ func _process(delta: float) -> void:
 			swing_kind = ""
 			swing_t = 0.0
 	var basis := Basis(Vector3.UP, face)
-	var sh := global_position + basis * Vector3(0.16 * size, SHOULDER_H, 0)
+	var hs := -1.0 if lefty else 1.0 # mirror everything for a left-hander
+	var sh := global_position + basis * Vector3(0.16 * size * hs, SHOULDER_H, 0)
 	var hand_r: Vector3
 	var hand_l: Vector3
 	var head_dir: Vector3 # direction the racket points from the hand
 	match swing_kind:
 		"fh", "bh":
-			var side := 1.0 if swing_kind == "fh" else -1.0
+			var side := (1.0 if swing_kind == "fh" else -1.0) * hs
 			# around the body: back (behind the hitting side) -> across the front
 			var e := ease(swing_t, -1.8)
 			var ang := lerpf(deg_to_rad(-120.0), deg_to_rad(80.0), e)
@@ -163,7 +170,7 @@ func _process(delta: float) -> void:
 			var pivot := global_position + basis * Vector3(0.16 * size * side, SHOULDER_H, 0)
 			hand_r = pivot + dir * REACH * 0.95 + Vector3(0, h * size, 0)
 			head_dir = (dir + Vector3(0, 0.15, 0)).normalized()
-			hand_l = hand_r + basis * Vector3(-0.08, -0.03, 0.05) * size if swing_kind == "bh" else global_position + basis * Vector3(-0.22, 0.8, -0.2) * size
+			hand_l = hand_r + basis * Vector3(-0.08 * hs, -0.03, 0.05) * size if swing_kind == "bh" else global_position + basis * Vector3(-0.22 * hs, 0.8, -0.2) * size
 		"serve":
 			var e2 := ease(swing_t, -1.6)
 			var a := lerpf(deg_to_rad(-200.0), deg_to_rad(40.0), e2)
@@ -171,19 +178,20 @@ func _process(delta: float) -> void:
 			var fwd := basis * Vector3(0, 0, -1) * sin(a) * -1.0
 			hand_r = sh + (up + fwd).normalized() * REACH
 			head_dir = (hand_r - sh).normalized()
-			hand_l = global_position + basis * Vector3(-0.2, 0.85, -0.2) * size
+			hand_l = global_position + basis * Vector3(-0.2 * hs, 0.85, -0.2) * size
 		_:
 			# ready position, or the toss before a serve
-			hand_r = global_position + basis * Vector3(0.24, 0.66, -0.22) * size
-			head_dir = (basis * Vector3(0.45, 0.8, -0.4)).normalized()
-			hand_l = global_position + basis * Vector3(-0.1, 0.68 + serve_toss * 0.5, -0.24 - serve_toss * 0.05) * size
+			hand_r = global_position + basis * Vector3(0.24 * hs, 0.66, -0.22) * size
+			head_dir = (basis * Vector3(0.45 * hs, 0.8, -0.4)).normalized()
+			hand_l = global_position + basis * Vector3(-0.1 * hs, 0.68 + serve_toss * 0.5, -0.24 - serve_toss * 0.05) * size
+	# hand_r / hand_l here mean racket hand / free hand
 	if c.reaction != "":
-		c.set_hands(hand_r, hand_l, 0.0)
-		hand_r = c.right_hand()
+		_set_hands(hand_r, hand_l, 0.0)
+		hand_r = racket_hand()
 		head_dir = Vector3(0, 1, 0)
 	else:
-		c.set_hands(hand_r, hand_l, 1.0)
-		hand_r = c.right_hand()
+		_set_hands(hand_r, hand_l, 1.0)
+		hand_r = racket_hand()
 	# racket: grip in the hand, head pointing along head_dir (local -Z)
 	var z := -head_dir.normalized()
 	var x := Vector3.UP.cross(z)
@@ -199,4 +207,20 @@ func _process(delta: float) -> void:
 
 ## Snap the racket into the hand once the IK has posed the arm this frame.
 func _grip() -> void:
-	racket.global_position = character.right_hand()
+	racket.global_position = racket_hand()
+
+
+func racket_hand() -> Vector3:
+	return character.left_hand() if lefty else character.right_hand()
+
+
+## The hand that tosses the ball to serve.
+func toss_hand() -> Vector3:
+	return character.right_hand() if lefty else character.left_hand()
+
+
+func _set_hands(racket_h: Vector3, free_h: Vector3, w: float) -> void:
+	if lefty:
+		character.set_hands(free_h, racket_h, w)
+	else:
+		character.set_hands(racket_h, free_h, w)

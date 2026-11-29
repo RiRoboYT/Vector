@@ -13,12 +13,13 @@ var sword: Node3D
 var blade_dir := Vector3(0.25, 0.25, 1.0).normalized() # local frame
 var lunge := 0.0 # 0..1 extension of the lunge
 var stun := 0.0
+var lefty := false # épée in the left hand
 var _tip: MeshInstance3D
 
 
 func setup(p_side: int, p_stripe: Color, p_name: String, seed := -1) -> void:
 	side = p_side
-	stripe = p_stripe
+	stripe = Toon.shirt_for(seed, p_stripe) if seed >= 0 else p_stripe # the colour the player chose
 	name_ = p_name
 	character = ToonRig.new()
 	character.shirt = Color(0.97, 0.97, 0.98) # fencing whites
@@ -81,7 +82,7 @@ void fragment() {
 	glove.mesh = gm
 	glove.material_override = Toon._mat(stripe, 0.6)
 	glove.position = Vector3(0, 0.03, 0)
-	character.attach("hand_r", glove)
+	character.attach("hand_l" if lefty else "hand_r", glove)
 	rotation.y = -PI * 0.5 if side == 0 else PI * 0.5
 
 
@@ -167,17 +168,19 @@ func _process(delta: float) -> void:
 	c.slide = lunge * 0.7
 	# sword hand in front of the chest, pushed out along the blade on a lunge
 	var d := blade_dir.normalized()
-	var hand_local := Vector3(0.2, 0.9 - c.crouch, 0.3) + Vector3(d.x * 0.12, d.y * 0.18, 0.0) + Vector3(0, 0, 0.32) * lunge
+	var hs := -1.0 if lefty else 1.0
+	var hand_local := Vector3(0.2 * hs, 0.9 - c.crouch, 0.3) + Vector3(d.x * 0.12, d.y * 0.18, 0.0) + Vector3(0, 0, 0.32) * lunge
 	var hand := global_position + to_world(hand_local)
-	c.hand_r_world = hand
 	# back arm raised behind in the classic guard
-	c.hand_l_world = global_position + to_world(Vector3(-0.32, 1.4 - c.crouch - lunge * 0.3, -0.25 - lunge * 0.25))
+	var back := global_position + to_world(Vector3(-0.32 * hs, 1.4 - c.crouch - lunge * 0.3, -0.25 - lunge * 0.25))
+	c.hand_r_world = back if lefty else hand
+	c.hand_l_world = hand if lefty else back
 	var z := -to_world(d)
 	var x := Vector3.UP.cross(z)
 	if x.length() < 0.01:
 		x = right()
 	x = x.normalized()
-	sword.global_transform = Transform3D(Basis(x, z.cross(x), z), c.right_hand() if c.is_inside_tree() else hand)
+	sword.global_transform = Transform3D(Basis(x, z.cross(x), z), sword_hand() if c.is_inside_tree() else hand)
 	if not c.posed.is_connected(_grip):
 		c.posed.connect(_grip)
 	if stun > 0.0:
@@ -186,4 +189,8 @@ func _process(delta: float) -> void:
 
 ## Snap the épée into the hand once the IK has posed the arm this frame.
 func _grip() -> void:
-	sword.global_position = character.right_hand()
+	sword.global_position = sword_hand()
+
+
+func sword_hand() -> Vector3:
+	return character.left_hand() if lefty else character.right_hand()

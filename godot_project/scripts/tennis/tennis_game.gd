@@ -28,6 +28,7 @@ var players: Array[TennisPlayer] = [] # [team0 slot0, team0 slot1, team1 slot0, 
 var hud: TennisHud
 var score := TennisScore.new()
 var camera: Camera3D
+var replay: Replay
 var team_names := ["Blue", "Orange"]
 
 var phase := Phase.INTRO
@@ -82,6 +83,7 @@ func _ready() -> void:
 	_setup_split.call_deferred()
 	phase = Phase.INTRO
 	hud.big_message("First to %d game%s" % [score.games_to_win, "" if score.games_to_win == 1 else "s"], false)
+	_start_replay_recording()
 
 
 # --------------------------------------------------------------- players
@@ -114,6 +116,8 @@ func _make_players() -> void:
 		p.pid = ctl[i]
 		if i % 2 == 1 and names[i] == names[i - 1]:
 			p.character.look_seed += 977 # same controller, different person
+		else:
+			p.lefty = _is_lefty(names[i], ctl[i])
 		add_child(p)
 		players.append(p)
 	for team in 2:
@@ -203,7 +207,7 @@ func _process(delta: float) -> void:
 			if _t > 2.0:
 				_setup_point()
 		Phase.SERVE:
-			ball.hold(server.character.left_hand() + Vector3(0, 0.05, 0))
+			ball.hold(server.toss_hand() + Vector3(0, 0.05, 0))
 			if not is_human(server) and _t > 1.2:
 				_toss()
 		Phase.TOSS:
@@ -215,8 +219,6 @@ func _process(delta: float) -> void:
 				_after_point()
 	_update_camera(delta)
 	_update_split(delta)
-	if Input.is_key_pressed(KEY_ESCAPE) and phase != Phase.OVER:
-		finished.emit("menu")
 	# keyboard: Space = B / swing for the near team's first player
 	if not roster or roster.players.is_empty() or roster.players[0].pid == "keyboard":
 		_keyboard()
@@ -303,6 +305,8 @@ func _serve(power: float, timing: float) -> void:
 	Sfx.pin_hit(0.9)
 	_haptic(server, "hit")
 	hud.speed_info("%d km/h" % roundi(speed * 3.6))
+	if server.pid != "":
+		SessionStats.best("Tennis", "fastest_serve", server.name_, speed * 3.6)
 	if speed * 3.6 > 175.0:
 		Fx.slowmo(get_tree(), 0.45, 0.35) # big serve
 	_assign_receiver()
@@ -612,6 +616,9 @@ func _point_to(team: int, call: String) -> void:
 	_t = 0.0
 	ball.kill()
 	var res := score.point_to(team)
+	if call == "Ace!" and server and server.pid != "":
+		SessionStats.add("Tennis", "aces", server.name_)
+	replay.mark(float({"Ace!": 3.0, "Winner!": 2.2}.get(call, 1.0)) + (1.0 if res != "point" else 0.0), "%s · %s" % [team_names[team], call])
 	for p in players:
 		p.character.reaction = "cheer" if p.team == team else "sad"
 	_update_scoreboard()
@@ -652,8 +659,16 @@ func _after_point() -> void:
 	serve_fault = 0
 	if res == "match":
 		phase = Phase.OVER
+		var names: Array = []
+		var winners: Array = []
+		for p in players:
+			if p.pid != "" and not names.has(p.name_):
+				names.append(p.name_)
+				if p.team == score.winner():
+					winners.append(p.name_)
+		SessionStats.match_result("Tennis", names, winners)
 		Pad.pointer_visible = true
-		hud.show_results()
+		replay.play_best(func(): hud.show_results())
 		phone_message.emit({"to": "*", "type": "hint", "text": "Point and press A"})
 		return
 	_setup_point()
@@ -746,3 +761,35 @@ func _update_split(delta: float) -> void:
 
 func _exit_tree() -> void:
 	get_viewport().disable_3d = false
+
+
+## Main runs the "everyone tap A or B" skip vote while this is true.
+func skippable() -> bool:
+	return phase == Phase.INTRO or phase == Phase.POINT_OVER or (replay != null and replay.playing)
+
+
+func skip() -> void:
+	if replay and replay.playing:
+		replay.skip()
+	else:
+		_t = 99.0
+
+
+func _start_replay_recording() -> void:
+	replay = Replay.new()
+	replay.camera = camera
+	add_child(replay)
+	replay.track(ball)
+	for p in players:
+		replay.track_toon(p.character)
+		replay.track(p.racket)
+
+
+## The roster player with this name / phone chose left-handed on their phone.
+func _is_lefty(nm: String, pid: String) -> bool:
+	if roster == null or pid == "":
+		return false
+	for rp in roster.players:
+		if rp.name == nm and rp.pid == pid:
+			return bool(rp.get_meta("left", false))
+	return false

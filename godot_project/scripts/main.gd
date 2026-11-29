@@ -34,9 +34,16 @@ var _tennis_tutorial_seen := false
 var _tt_tutorial_seen := false
 var _fence_tutorial_seen := false
 var _screen_hint := ""
+var _pause_ov: PauseOverlay
+var _skip: SkipVote
+var _again: Callable # restarts the current match (pause menu "Restart")
+var _sport := ""
+var _paused_for := "" # "", "host", "phones"
+var _waiting: Array[String] = [] # phones the paused game waits for
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS # menus, phones and the pause menu run while a game is paused
 	_setup_display_scaling()
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -51,6 +58,9 @@ func _ready() -> void:
 	server.message_received.connect(_on_message)
 	roster.phone_joined.connect(_on_phone_joined)
 	roster.phone_left.connect(_on_phone_left)
+	roster.phone_away.connect(_on_phone_away)
+	SessionStats.roster = roster
+	SessionStats.on_record = func(t: String): toast(t, 3.5)
 
 	_ui = CanvasLayer.new()
 	_ui.layer = 10
@@ -61,6 +71,17 @@ func _ready() -> void:
 	_top = CanvasLayer.new()
 	_top.layer = 100
 	add_child(_top)
+	var pause_layer := CanvasLayer.new()
+	pause_layer.layer = 55
+	add_child(pause_layer)
+	_skip = SkipVote.new()
+	_skip.roster = roster
+	_skip.skipped.connect(func():
+		if _screen and _screen.has_method("skip"):
+			_screen.skip())
+	pause_layer.add_child(_skip)
+	_pause_ov = PauseOverlay.new()
+	pause_layer.add_child(_pause_ov)
 	_connect = ConnectCard.new()
 	_top.add_child(_connect)
 	_toast = UI.label("", 30, UI.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
@@ -148,6 +169,8 @@ func _ready() -> void:
 			roster.ensure_keyboard_player()
 			go_bowling()
 		_: go_safety()
+	if OS.get_cmdline_user_args().has("--test-pause"): # test helper
+		get_tree().create_timer(4.0).timeout.connect(func(): pause_game("host", "Paused", "The host can resume on their phone"))
 	_maybe_screenshot()
 
 
@@ -189,6 +212,10 @@ func go_sports() -> void:
 	s.done.connect(func(a):
 		if a == "back":
 			go_home()
+		elif a == "stats":
+			var st := StatsScreen.new()
+			st.done.connect(func(_x): go_sports())
+			_switch(st)
 		else:
 			go_lobby(a))
 	_switch(s)
@@ -241,15 +268,17 @@ func go_cricket_options() -> void:
 		var so: bool = s.super_over
 		var d: int = s.difficulty
 		var start := func(): ready_then("Cricket", func(): go_cricket(o, so, d))
-		if _cricket_tutorial_seen:
+		if _cricket_tutorial_seen or Prefs.get_value("tutorial_hidden", "cricket", false):
 			start.call()
 		else:
 			var t := TutorialScreen.new()
 			t.pages = TutorialScreen.CRICKET
 			t.title = "How to play cricket"
 			t.finish_text = "Let's play!"
-			t.done.connect(func(_x):
+			t.done.connect(func(x):
 				_cricket_tutorial_seen = true
+				if x == "never":
+					Prefs.set_value("tutorial_hidden", "cricket", true)
 				start.call())
 			_switch(t))
 	_switch(s)
@@ -265,21 +294,24 @@ func go_tennis_options() -> void:
 		var gm: int = s.games
 		var d: int = s.difficulty
 		var start := func(): ready_then("Tennis", func(): go_tennis(gm, d))
-		if _tennis_tutorial_seen:
+		if _tennis_tutorial_seen or Prefs.get_value("tutorial_hidden", "tennis", false):
 			start.call()
 		else:
 			var t := TutorialScreen.new()
 			t.pages = TutorialScreen.TENNIS
 			t.title = "How to play tennis"
 			t.finish_text = "Let's play!"
-			t.done.connect(func(_x):
+			t.done.connect(func(x):
 				_tennis_tutorial_seen = true
+				if x == "never":
+					Prefs.set_value("tutorial_hidden", "tennis", true)
 				start.call())
 			_switch(t))
 	_switch(s)
 
 
 func go_tennis(games := 1, difficulty := 1) -> void:
+	_again = func(): ready_then("Tennis", func(): go_tennis(games, difficulty))
 	var g := TennisGame.new()
 	g.roster = roster
 	g.total_games = games
@@ -303,24 +335,30 @@ func go_fence_options() -> void:
 		var n: int = s.touches_to
 		var d: int = s.difficulty
 		var start := func(): ready_then("Fencing", func(): go_fence(n, d))
-		if _fence_tutorial_seen:
+		if _fence_tutorial_seen or Prefs.get_value("tutorial_hidden", "fence", false):
 			start.call()
 		else:
 			var t := TutorialScreen.new()
 			t.pages = TutorialScreen.FENCING
 			t.title = "How to fence"
 			t.finish_text = "En garde!"
-			t.done.connect(func(_x):
+			t.done.connect(func(x):
 				_fence_tutorial_seen = true
+				if x == "never":
+					Prefs.set_value("tutorial_hidden", "fence", true)
 				start.call())
 			_switch(t))
 	_switch(s)
 
 
 func go_fence(n := 5, difficulty := 1) -> void:
+	_again = func(): ready_then("Fencing", func(): go_fence(n, difficulty))
 	var g := FenceGame.new()
 	g.roster = roster
 	g.touches_to = n
+	for arg in OS.get_cmdline_user_args(): # test helper
+		if arg.begins_with("--touches="):
+			g.touches_to = int(arg.get_slice("=", 1))
 	g.difficulty = difficulty
 	g.finished.connect(func(a):
 		if a == "again":
@@ -342,21 +380,24 @@ func go_tt_options() -> void:
 		var bo: int = s.best_of
 		var d: int = s.difficulty
 		var start := func(): ready_then("Table Tennis", func(): go_tt(pts, bo, d))
-		if _tt_tutorial_seen:
+		if _tt_tutorial_seen or Prefs.get_value("tutorial_hidden", "tt", false):
 			start.call()
 		else:
 			var t := TutorialScreen.new()
 			t.pages = TutorialScreen.TABLE_TENNIS
 			t.title = "How to play table tennis"
 			t.finish_text = "Let's play!"
-			t.done.connect(func(_x):
+			t.done.connect(func(x):
 				_tt_tutorial_seen = true
+				if x == "never":
+					Prefs.set_value("tutorial_hidden", "tt", true)
 				start.call())
 			_switch(t))
 	_switch(s)
 
 
 func go_tt(pts := 11, bo := 1, difficulty := 1) -> void:
+	_again = func(): ready_then("Table Tennis", func(): go_tt(pts, bo, difficulty))
 	var g := TTGame.new()
 	g.roster = roster
 	g.points_to = pts
@@ -382,7 +423,7 @@ func _start_from_lobby() -> void:
 	roster.lobby_open = false
 	roster.ensure_keyboard_player()
 	roster.refresh()
-	if _tutorial_seen:
+	if _tutorial_seen or Prefs.get_value("tutorial_hidden", "bowling", false):
 		ready_then("Bowling", go_bowling)
 	else:
 		go_tutorial()
@@ -390,13 +431,16 @@ func _start_from_lobby() -> void:
 
 func go_tutorial() -> void:
 	var s := TutorialScreen.new()
-	s.done.connect(func(_a):
+	s.done.connect(func(a):
 		_tutorial_seen = true
+		if a == "never":
+			Prefs.set_value("tutorial_hidden", "bowling", true)
 		ready_then("Bowling", go_bowling))
 	_switch(s)
 
 
 func go_bowling() -> void:
+	_again = func(): ready_then("Bowling", go_bowling)
 	var g := BowlingGame.new()
 	g.roster = roster
 	g.finished.connect(func(a):
@@ -409,6 +453,7 @@ func go_bowling() -> void:
 
 
 func go_cricket(overs := 1, super_over := true, difficulty := 1) -> void:
+	_again = func(): ready_then("Cricket", func(): go_cricket(overs, super_over, difficulty))
 	var g := CricketGame.new()
 	g.roster = roster
 	g.overs = overs
@@ -507,6 +552,97 @@ func _on_calibrated(action: String) -> void:
 		_calib = null
 	server.broadcast({"type": "turn", "mine": true, "text": ""})
 	_next_calibration()
+	_check_resume()
+
+
+# ------------------------------------------------------------------ pause
+
+func _game_running() -> bool:
+	return _screen != null and not (_screen is Screen) and is_instance_valid(_screen)
+
+
+func pause_game(reason: String, title: String, text: String) -> void:
+	if not _game_running():
+		return
+	_paused_for = reason
+	get_tree().paused = true
+	Engine.time_scale = 1.0
+	Pad.release_all()
+	_pause_ov.title = title
+	_pause_ov.text = text
+	_pause_ov.keys = "Esc  Resume    R  Restart    M  Change sport    T  Title" if reason == "host" else "M  Change sport    T  Title"
+	_pause_ov.showing = true
+	var acts := ["resume", "restart", "sports", "quit"] if reason == "host" else ["sports", "quit"]
+	var host := roster.host_pid()
+	for ph in roster.connected_phones():
+		var t2 := text if ph.pid == host else ("The host has paused the game" if reason == "host" else text)
+		server.send_to(ph.cid, {"type": "paused", "on": true, "title": title, "text": t2, "actions": acts})
+
+
+func resume_game() -> void:
+	_paused_for = ""
+	_waiting.clear()
+	get_tree().paused = false
+	_pause_ov.showing = false
+	server.broadcast({"type": "paused", "on": false})
+
+
+func _pause_action(act: String) -> void:
+	if _paused_for == "":
+		return
+	match act:
+		"resume":
+			if _paused_for == "host":
+				resume_game()
+		"restart":
+			if _paused_for == "host" and _again.is_valid():
+				resume_game()
+				_again.call()
+		"sports":
+			resume_game()
+			go_sports()
+		"quit":
+			resume_game()
+			go_title()
+
+
+## A player's phone dropped (or its screen went off) mid-match: wait for it.
+func _wait_for_phone(pid: String) -> void:
+	if not _game_running() or roster.players_of(pid).is_empty():
+		return
+	if not _waiting.has(pid):
+		_waiting.append(pid)
+	var names: Array[String] = []
+	for w in _waiting:
+		names.append(roster.label_for_phone(w))
+	pause_game("phones", "Waiting for %s" % ", ".join(names),
+		"Reconnecting… open the controller page again\nand keep the phone screen on.")
+
+
+## Resume once every phone we waited for is back (and has calibrated).
+func _check_resume() -> void:
+	if _paused_for != "phones" or _calib != null:
+		return
+	for w in _waiting:
+		if not roster.is_phone_connected(w) or roster.players_of(w).any(func(p): return p.away):
+			return
+	if not roster.phones_needing_calibration().is_empty():
+		_next_calibration()
+		return
+	resume_game()
+	toast("Back in the game!")
+
+
+func _on_extra(cid: int, msg: Dictionary) -> void:
+	var pid: String = roster._cid_to_pid.get(cid, "")
+	if pid == "" or pid != roster.host_pid():
+		return
+	match str(msg.get("type", "")):
+		"pause":
+			if _paused_for == "" and _game_running():
+				pause_game("host", "Paused", "The host can resume on their phone")
+		"pause_action":
+			_pause_action(str(msg.get("act", "")))
 
 
 # ----------------------------------------------------------------- phones
@@ -516,6 +652,13 @@ func _on_phone_joined(pid: String) -> void:
 	toast(("%s joined!" % mine[0].name) if not mine.is_empty() else "Phone connected (game in progress)")
 	server.broadcast({"type": "hint", "text": _screen_hint})
 	_next_calibration()
+	if _paused_for != "":
+		# tell the phone the game is paused
+		var host := roster.host_pid()
+		var acts := ["resume", "restart", "sports", "quit"] if _paused_for == "host" else ["sports", "quit"]
+		roster.send_to_phone(pid, {"type": "paused", "on": true, "title": _pause_ov.title,
+			"text": _pause_ov.text if pid == host else "Paused", "actions": acts})
+	_check_resume()
 
 
 func _on_phone_left(pid: String) -> void:
@@ -523,16 +666,31 @@ func _on_phone_left(pid: String) -> void:
 	toast("%s's phone disconnected" % who)
 	if _screen is LobbyScreen:
 		roster.prune_disconnected()
+	_wait_for_phone(pid)
+
+
+func _on_phone_away(pid: String, away: bool) -> void:
+	if away:
+		toast("%s's phone screen is off – keep it awake!" % roster.label_for_phone(pid), 3.0)
+		_wait_for_phone(pid)
+	else:
+		_check_resume()
 
 
 func _on_message(cid: int, msg: Dictionary) -> void:
-	roster.handle(cid, msg)
+	if not roster.handle(cid, msg):
+		_on_extra(cid, msg)
 
 
 func _switch(node: Node) -> void:
 	var tw := create_tween()
 	if _screen:
 		tw.tween_property(_wipe, "progress", 1.0, 0.28).from(0.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if get_tree().paused:
+		resume_game()
+	_skip.active = false
+	if not (node is Screen):
+		node.process_mode = Node.PROCESS_MODE_PAUSABLE # games stop while paused
 	tw.tween_callback(func():
 		if _screen:
 			_screen.queue_free()
@@ -605,7 +763,12 @@ func _process(delta: float) -> void:
 		Pad.pointer_visible = (_screen as FenceGame).phase == FenceGame.Phase.OVER
 	elif _screen is TTGame:
 		Pad.pointer_visible = (_screen as TTGame).phase == TTGame.Phase.OVER
+	if _game_running():
+		var rp = _screen.get("replay")
+		if rp != null and rp.playing:
+			Pad.pointer_visible = false # highlight replay showing
 	_cursor.visible = Pad.pointer_visible
+	_skip.active = _paused_for == "" and _calib == null and _game_running() and _screen.has_method("skippable") and _screen.skippable()
 	_connect.want_visible = not connected and not (_screen is LobbyScreen)
 	_connect.compact = not (_calib != null or _screen is SafetyScreen or _screen is HomeScreen)
 	if _screen is HomeScreen:
@@ -623,6 +786,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			KEY_Q:
 				_connect.user_hidden = not _connect.user_hidden
+			KEY_ESCAPE:
+				if _paused_for == "host":
+					resume_game()
+				elif _paused_for == "" and _game_running():
+					pause_game("host", "Paused", "Press Esc to resume")
+			KEY_R:
+				if _paused_for == "host":
+					_pause_action("restart")
+			KEY_M:
+				if _paused_for != "":
+					_pause_action("sports")
+			KEY_T:
+				if _paused_for != "":
+					_pause_action("quit")
 			KEY_TAB:
 				if _ips.size() > 1:
 					_ip_index = (_ip_index + 1) % _ips.size()

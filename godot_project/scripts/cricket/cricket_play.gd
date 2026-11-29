@@ -136,7 +136,7 @@ func make_mover(name: String, shirt: Color, home: Vector3, shadows := true, gear
 	m.ch.pants = shirt.darkened(0.45) # coloured T20 kit
 	m.ch.shoes = Color(0.95, 0.95, 0.97)
 	m.ch.gear = gear
-	m.ch.look_seed = absi(hash(name)) % 100000
+	m.ch.look_seed = Character.seed_for(name)
 	m.ch.outfit = "cricket"
 	m.ch.hand_targets = true
 	m.ch.shadows = shadows
@@ -155,7 +155,7 @@ func make_runner(name: String, shirt: Color, end: int) -> Runner:
 	r.ch.pants = shirt.darkened(0.45)
 	r.ch.shoes = Color(0.95, 0.95, 0.97)
 	r.ch.gear = "bat"
-	r.ch.look_seed = absi(hash(name)) % 100000
+	r.ch.look_seed = Character.seed_for(name)
 	r.ch.outfit = "cricket"
 	r.ch.hand_targets = true
 	add_child(r.ch)

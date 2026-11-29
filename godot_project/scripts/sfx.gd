@@ -18,8 +18,25 @@ var _last_hit_ms := 0
 var _hits_this_frame := 0
 
 
+## Sound level 0..1 (saved): applied to the master bus.
+static func get_volume() -> float:
+	return float(Prefs.get_value("audio", "volume", 1.0))
+
+
+static func set_volume(v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	Prefs.set_value("audio", "volume", v)
+	_apply_volume(v)
+
+
+static func _apply_volume(v: float) -> void:
+	AudioServer.set_bus_mute(0, v <= 0.001)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.001)))
+
+
 func _ready() -> void:
 	_inst = self
+	_apply_volume(get_volume())
 	_click = _make_click()
 	for i in 4:
 		_tok.append(_make_tok(i))

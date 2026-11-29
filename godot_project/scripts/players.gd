@@ -16,8 +16,12 @@ signal phone_button(pid: String, id: String, down: bool)
 signal gyro_sample(t_ms: float, rate_x: float, rate_y: float, rate_z: float) # active phone only
 signal phone_joined(pid: String)
 signal phone_left(pid: String)
+signal phone_away(pid: String, away: bool)
 
 const MAX_PLAYERS := 8
+## A player who has not chosen yet shows this grey.
+const UNSET := Color(0.74, 0.76, 0.8)
+const COLOR_NAMES := ["Sky blue", "Red", "Green", "Orange", "Purple", "Pink", "Teal", "Brown"]
 const COLORS := [
 	Color("31b8e8"), Color("ff6b5a"), Color("4cc76a"), Color("ffb020"),
 	Color("a77cf0"), Color("ff7fb5"), Color("2fc4b2"), Color("8a6a4f"),
@@ -48,6 +52,11 @@ class Player:
 	var pid := ""
 	var color := Color.WHITE
 	var guest := false
+	## Chosen on the phone each session: name, colour, gender (+ random look).
+	var set_up := true
+	var avatar := {}
+	var sensitivity := 1.0 # swing sensitivity multiplier
+	var away := false # phone screen off / app in the background
 
 
 func _ready() -> void:
@@ -93,6 +102,37 @@ func handle(cid: int, msg: Dictionary) -> bool:
 				if i < left.size():
 					mine2[i].set_meta("left", bool(left[i]))
 			_after_change()
+		"profile":
+			_on_profile(pid, msg)
+		"look":
+			var mine3 := players_of(pid)
+			var li := int(msg.get("index", 0))
+			if li >= 0 and li < mine3.size():
+				var pl := mine3[li]
+				var g := str(msg.get("gender", pl.avatar.get("gender", "boy")))
+				pl.avatar = Toon.random_avatar("girl" if g == "girl" else "boy")
+				_after_change()
+		"prefs":
+			var mine4 := players_of(pid)
+			var pi := int(msg.get("index", 0))
+			if pi >= 0 and pi < mine4.size():
+				if msg.has("left"):
+					mine4[pi].set_meta("left", bool(msg["left"]))
+				if msg.has("sens"):
+					mine4[pi].sensitivity = clampf(float(msg["sens"]), 0.5, 2.0)
+				_after_change()
+		"kick":
+			if pid == host_pid():
+				kick(int(msg.get("num", 0)) - 1)
+		"rejoin":
+			_kicked.erase(pid)
+			if lobby_open and players_of(pid).is_empty() and players.size() < MAX_PLAYERS:
+				_new_player(pid)
+				_after_change()
+		"away":
+			_set_away(pid, true)
+		"back":
+			_set_away(pid, false)
 		"add_guest":
 			add_guest(pid)
 		"remove_guest":
@@ -126,13 +166,10 @@ func _on_hello(cid: int, msg: Dictionary) -> void:
 	ph.calibrated = false # every (re)connect must calibrate again
 	ph.motion.reset_connection()
 	_cid_to_pid[cid] = pid
-	if players_of(pid).is_empty() and lobby_open and players.size() < MAX_PLAYERS:
-		var p := Player.new()
-		p.pid = pid
-		p.color = _free_color()
-		players.append(p)
-		var wanted := str(msg.get("name", "")).strip_edges().left(14)
-		p.name = wanted if wanted != "" else _default_name(p)
+	if players_of(pid).is_empty() and lobby_open and players.size() < MAX_PLAYERS and not _kicked.has(pid):
+		_new_player(pid)
+	for p in players_of(pid):
+		p.away = false
 	if active_pid == "" or not is_phone_connected(active_pid):
 		set_active(pid)
 	phone_joined.emit(pid)
@@ -160,13 +197,140 @@ func _on_disconnect(cid: int) -> void:
 
 # --------------------------------------------------------------- players
 
+## A new player from a phone: name, colour and gender are chosen on the
+## phone (a fresh choice every session).
+func _new_player(pid: String) -> Player:
+	var p := Player.new()
+	p.pid = pid
+	p.set_up = false
+	p.color = UNSET
+	p.avatar = Toon.random_avatar("boy")
+	players.append(p)
+	p.name = _default_name(p)
+	return p
+
+
+## Phone confirms a player's setup. The colour goes to whoever confirms it
+## first: if someone else has just taken it, the phone is told to pick again.
+func _on_profile(pid: String, msg: Dictionary) -> void:
+	var mine := players_of(pid)
+	var i := int(msg.get("index", 0))
+	if i < 0 or i >= mine.size():
+		return
+	var p := mine[i]
+	var editable := lobby_open or not p.set_up
+	var want := Color.html(str(msg.get("color", ""))) if Color.html_is_valid(str(msg.get("color", ""))) else UNSET
+	if editable:
+		var owner := color_owner(want)
+		if want == UNSET or not COLORS.has(want):
+			send_to_phone(pid, {"type": "profile_err", "index": i, "text": "Pick a colour first"})
+			return
+		if owner != null and owner != p:
+			send_to_phone(pid, {"type": "profile_err", "index": i,
+				"text": "%s was just taken by %s – pick another colour" % [color_name(want), owner.name]})
+			_after_change()
+			return
+		p.color = want
+		var g := "girl" if str(msg.get("gender", "boy")) == "girl" else "boy"
+		if str(p.avatar.get("gender", "")) != g:
+			p.avatar = Toon.random_avatar(g)
+	var n := str(msg.get("name", "")).strip_edges().left(14)
+	if n != "":
+		p.name = _unique_name(n, p)
+	elif p.name == "":
+		p.name = _default_name(p)
+	if msg.has("left"):
+		p.set_meta("left", bool(msg["left"]))
+	if msg.has("sens"):
+		p.sensitivity = clampf(float(msg["sens"]), 0.5, 2.0)
+	p.set_up = true
+	_after_change()
+
+
+func _unique_name(n: String, p: Player) -> String:
+	var base := n
+	var k := 2
+	while true:
+		var clash := false
+		for o in players:
+			if o != p and o.name.to_lower() == n.to_lower():
+				clash = true
+		if not clash:
+			return n
+		n = "%s %d" % [base.left(11), k]
+		k += 1
+	return n
+
+
+## The set-up player wearing colour c (null if free).
+func color_owner(c: Color) -> Player:
+	for o in players:
+		if o.set_up and o.color == c:
+			return o
+	return null
+
+
+static func color_name(c: Color) -> String:
+	var i := COLORS.find(c)
+	return COLOR_NAMES[i] if i >= 0 else "That colour"
+
+
+func all_set_up() -> bool:
+	for p in players:
+		if not p.set_up:
+			return false
+	return true
+
+
+## Phone of the first player = the host (can pause, remove players).
+func host_pid() -> String:
+	for p in players:
+		if p.pid != "keyboard" and is_phone_connected(p.pid):
+			return p.pid
+	return ""
+
+
+var _kicked := {} # pid -> true: removed by the host (until they ask to rejoin)
+
+
+## Host removes the player at roster index i (with any guests on that phone
+## if it is the phone's own player). The host's own player stays.
+func kick(i: int) -> void:
+	if not lobby_open or i < 0 or i >= players.size():
+		return
+	var p := players[i]
+	if p.pid == host_pid() and not p.guest:
+		return
+	if p.guest:
+		players.erase(p)
+	else:
+		for q in players_of(p.pid):
+			players.erase(q)
+		_kicked[p.pid] = true
+		send_to_phone(p.pid, {"type": "kicked"})
+	_after_change()
+
+
+func _set_away(pid: String, v: bool) -> void:
+	var changed_any := false
+	for p in players_of(pid):
+		if p.away != v:
+			p.away = v
+			changed_any = true
+	if changed_any:
+		phone_away.emit(pid, v)
+		_after_change()
+
+
 func add_guest(pid: String) -> void:
 	if not lobby_open or players.size() >= MAX_PLAYERS or not phones.has(pid):
 		return
 	var p := Player.new()
 	p.pid = pid
 	p.guest = true
-	p.color = _free_color()
+	p.set_up = false
+	p.color = UNSET
+	p.avatar = Toon.random_avatar("boy")
 	# keep a phone's players next to each other
 	var insert_at := players.size()
 	for i in players.size():
@@ -205,6 +369,7 @@ func ensure_keyboard_player() -> void:
 		p.pid = "keyboard"
 		p.color = COLORS[0]
 		p.name = "Player 1"
+		p.avatar = Toon.random_avatar("boy")
 		players.append(p)
 		_after_change()
 
@@ -313,6 +478,30 @@ func refresh() -> void:
 
 
 func _after_change() -> void:
+	# the chosen looks, so every sport dresses players as they chose
+	Toon.registered.clear()
+	for p in players:
+		if not p.avatar.is_empty():
+			var av: Dictionary = p.avatar.duplicate()
+			if p.set_up:
+				av["color"] = p.color
+			Toon.registered[Character.seed_for(p.name)] = av
+	# colours already taken (by players who confirmed)
+	var taken := {}
+	for p in players:
+		if p.set_up and COLORS.has(p.color):
+			taken[p.color.to_html(false)] = p.name
+	var palette: Array = []
+	for i in COLORS.size():
+		palette.append({"color": (COLORS[i] as Color).to_html(false), "name": COLOR_NAMES[i]})
+	var roster_list: Array = []
+	for p in players:
+		roster_list.append({"num": index_of(p) + 1, "name": p.name, "color": p.color.to_html(false),
+			"guest": p.guest, "host": p.pid == host_pid() and not p.guest, "on": p.pid == "keyboard" or is_phone_connected(p.pid)})
+	var host := host_pid()
+	for ph in phones.values():
+		var own := players_of(ph.pid)
+		ph.motion.sensitivity = own[0].sensitivity if not own.is_empty() else 1.0
 	# tell every phone who it is
 	for ph in phones.values():
 		if not ph.connected():
@@ -320,9 +509,11 @@ func _after_change() -> void:
 		var slots: Array = []
 		for p in players_of(ph.pid):
 			slots.append({"name": p.name, "num": index_of(p) + 1, "color": p.color.to_html(false), "guest": p.guest,
-				"left": p.get_meta("left", false)})
+				"left": p.get_meta("left", false), "setup": p.set_up, "gender": p.avatar.get("gender", "boy"),
+				"sens": p.sensitivity})
 		server.send_to(ph.cid, {"type": "you", "slots": slots, "lobby": lobby_open,
-			"can_add": lobby_open and players.size() < MAX_PLAYERS})
+			"can_add": lobby_open and players.size() < MAX_PLAYERS, "taken": taken, "palette": palette,
+			"host": ph.pid == host, "players": roster_list, "kicked": _kicked.has(ph.pid)})
 	changed.emit()
 
 

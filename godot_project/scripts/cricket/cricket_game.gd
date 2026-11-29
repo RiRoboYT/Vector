@@ -33,6 +33,7 @@ var ball: CricketBall
 var play: CricketPlay
 var rig: BatterRig
 var camera: Camera3D
+var replay: Replay
 var hud: CricketHud
 var score := CricketScore.new()
 
@@ -141,6 +142,7 @@ func _ready() -> void:
 	hud.big_message("%s bat first" % teams[toss].name, false)
 	phase = Phase.INTRO
 	_t = 0.0
+	_start_replay_recording()
 
 
 # ----------------------------------------------------------------- teams
@@ -260,6 +262,7 @@ func _apply_field() -> void:
 # ------------------------------------------------------------------ ball
 
 func _begin_ball() -> void:
+	_replay_track_all.call_deferred()
 	_hit = false
 	_passed = false
 	_released = false
@@ -409,8 +412,6 @@ func _process(delta: float) -> void:
 	_marker.visible = (phase == Phase.AIM or phase == Phase.RUNUP) and not _is_cpu(field_team())
 	_marker.position = Vector3(aim.x, 0.02, aim.y)
 	hud.set_state(self)
-	if Input.is_key_pressed(KEY_ESCAPE) and phase != Phase.OVER:
-		finished.emit("menu")
 
 
 func _physics_process(delta: float) -> void:
@@ -928,6 +929,7 @@ func _on_play_finished(kind_s: String, runs: int, detail: String) -> void:
 		over_done = score.record("out", runs, striker, bowler_name, how)
 		free_hit = false
 		text = "%s OUT – %s" % [dismissed, how.to_upper()]
+		replay.mark(2.5, "%s OUT" % dismissed)
 		_new_batter(dismissed)
 	else:
 		over_done = score.record("runs", runs, striker, bowler_name)
@@ -935,8 +937,12 @@ func _on_play_finished(kind_s: String, runs: int, detail: String) -> void:
 		match kind_s:
 			"four":
 				text = "FOUR!"
+				SessionStats.add("Cricket", "fours", str(batter_names[0]))
+				replay.mark(2.0, "FOUR!")
 			"six":
 				text = "SIX!"
+				SessionStats.add("Cricket", "sixes", str(batter_names[0]))
+				replay.mark(3.0, "SIX!")
 			_:
 				text = "%d run%s" % [runs, "" if runs == 1 else "s"] if runs > 0 else "Dot ball"
 	print("[cricket] %s %s  ->  %s  (%d/%d, %s ov)" % [teams[bat_team].name, striker, text, score.cur().runs, score.cur().wickets, score.over_text()])
@@ -1003,9 +1009,18 @@ func _start_second_innings() -> void:
 
 func _finish_match() -> void:
 	phase = Phase.OVER
+	var names: Array = []
+	var winners: Array = []
+	var w := score.winner()
+	for ti in teams.size():
+		for p in teams[ti].players:
+			names.append(p.name)
+			if ti == w:
+				winners.append(p.name)
+	SessionStats.match_result("Cricket", names, winners)
 	roster.lock_to("")
 	Pad.pointer_visible = true
-	hud.show_results(self)
+	replay.play_best(func(): hud.show_results(self))
 	phone_message.emit({"to": "*", "type": "turn", "mine": true, "text": ""})
 	phone_message.emit({"to": "*", "type": "layout", "dpad": false})
 	phone_message.emit({"to": "*", "type": "hint", "text": "Point and press A"})
@@ -1144,3 +1159,33 @@ func _bat_cam_look() -> Vector3:
 func _bowl_cam_pos() -> Vector3:
 	var bz := play.bowler.ch.global_position.z
 	return Vector3(0.7, 2.5, minf(bz, CricketField.BOWL_Z + 0.5) - 5.0)
+
+
+## Main runs the "everyone tap A or B" skip vote while this is true.
+func skippable() -> bool:
+	return phase == Phase.INTRO or phase == Phase.RESULT or phase == Phase.BREAK or (replay != null and replay.playing)
+
+
+func skip() -> void:
+	if replay and replay.playing:
+		replay.skip()
+	else:
+		_t = 99.0
+
+
+func _start_replay_recording() -> void:
+	replay = Replay.new()
+	replay.camera = camera
+	add_child(replay)
+	replay.track(ball)
+
+
+## Track every player on the field (they come and go between balls).
+func _replay_track_all() -> void:
+	if replay == null:
+		return
+	for n in find_children("*", "Node3D", true, false):
+		if n is Toon:
+			replay.track_toon(n)
+		elif n is CricketBat:
+			replay.track(n)

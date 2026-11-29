@@ -137,6 +137,32 @@ Each ball:
   - throws are aimed (with drag) at the keeper or bowler, or at the stumps for a run-out
   - the keeper stands back for pace and up for spin
 
+## Players, pausing and quality of life
+
+- **Set up on your phone:** every new phone (and every guest) gets a setup
+  sheet with a name, a dress colour, Boy / Girl (hair styles, face and build),
+  🎲 Random look, the swing hand and swing sensitivity. Everything starts fresh
+  each time the game is launched. Whoever presses Continue first gets a
+  colour; colours others have taken are greyed out live with their name.
+  The lobby shows everyone's character, and Start waits until everyone has
+  finished setting up.
+- **Host:** the first player's phone is the host. In the menus it has a
+  *Players* button to remove someone. In a match it has *Pause* (Resume,
+  Restart, Change sport, Quit). On the keyboard: Esc pauses, then R / M / T.
+- **Phone drops out:** the match pauses with "Waiting for Rafa's phone" and
+  carries on by itself once that phone is back and has re-centred. If a phone's
+  screen turns off, the TV warns everyone and waits.
+- **Skipping:** intros, the pause between points and the end-of-match replay
+  skip once *everyone* taps A or B (keyboard: Enter / Space).
+- **Highlight replay:** the best moment of the match (strike, ace, long rally,
+  six, deciding touch...) replays in slow motion before the results.
+- **Session stats:** *Session stats* in the sports menu lists wins, best
+  bowling game, strikes, fastest serve, aces, longest rally, touches, sixes and
+  fours for this session.
+- **Tutorials** can be skipped with B, and then won't show again.
+- **Left-handed** players hold the racket / épée in the left hand. **Sound**
+  level is set in the sports menu (with Graphics).
+
 ## Before every match: hold A to get ready
 
 After Start (and before every Play Again), each player **holds A on their phone for about a second**. Their card fills up and turns green with READY ✓. Players sharing a phone hold A one after another, and the keyboard player holds Enter. The match (after calibration) starts once everyone is ready.

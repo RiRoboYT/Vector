@@ -85,6 +85,36 @@
   .sheet-btns button { flex: 1; font-family: inherit; font-weight: 800; font-size: 18px; padding: 16px; border-radius: 22px; }
   #addGuest { background: var(--card); border: 3px solid var(--blue); color: var(--blue-dark); }
   #doneNames { background: linear-gradient(#4cc6ef, #1a98c9); color: #fff; border: 3px solid #1584b0; }
+  .sheet { max-height: 92dvh; overflow-y: auto; touch-action: pan-y; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tabs button { border: 3px solid var(--ring); background: var(--card); border-radius: 999px; padding: 6px 12px;
+    font: inherit; font-weight: 800; font-size: 14px; color: var(--ink); }
+  .tabs button.on { border-color: var(--blue); color: var(--blue-dark); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-weight: 800; font-size: 14px; color: var(--sub); }
+  .nameIn { font: inherit; font-size: 22px; font-weight: 800; padding: 12px 14px; border-radius: 18px; border: 3px solid var(--ring);
+    background: var(--card); color: var(--ink); outline: 0; -webkit-user-select: text; user-select: text; width: 100%; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .sw { position: relative; height: 54px; border-radius: 18px; border: 4px solid rgba(255,255,255,.9);
+    box-shadow: 0 2px 6px rgba(0,0,0,.15); font: inherit; font-size: 11px; font-weight: 800; color: #fff; padding: 0; }
+  .sw.sel { outline: 4px solid var(--ink); outline-offset: 1px; }
+  .sw.taken { opacity: .28; filter: grayscale(.6); }
+  .sw small { position: absolute; left: 0; right: 0; bottom: 3px; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .seg { display: flex; gap: 10px; }
+  .seg button { flex: 1; font: inherit; font-weight: 800; font-size: 18px; padding: 12px; border-radius: 18px;
+    border: 3px solid var(--ring); background: var(--card); color: var(--ink); }
+  .seg button.on { border-color: var(--blue); background: #e4f4fb; color: var(--blue-dark); }
+  .row2 { display: flex; gap: 10px; align-items: center; }
+  .row2 input[type=range] { flex: 1; touch-action: pan-x; }
+  .err { color: var(--red); font-weight: 800; font-size: 15px; min-height: 18px; }
+  .tip { color: var(--sub); font-size: 13px; font-weight: 700; }
+  .bigBtn { font: inherit; font-weight: 800; font-size: 20px; padding: 16px; border-radius: 22px; color: #fff;
+    background: linear-gradient(#4cc6ef, #1a98c9); border: 3px solid #1584b0; }
+  .softBtn { font: inherit; font-weight: 800; font-size: 17px; padding: 12px; border-radius: 18px; color: var(--blue-dark);
+    background: var(--card); border: 3px solid var(--blue); }
+  .plist .slot b { flex: 1; font-size: 18px; }
+  #pauseBtn { display: none; }
+  #pauseBtn.show { display: inline-flex; }
   #rotate { position: fixed; inset: 0; background: var(--bg); display: none; align-items: center; justify-content: center;
     text-align: center; padding: 30px; font-size: 22px; font-weight: 800; z-index: 10; }
   @media (orientation: landscape) and (max-height: 500px) { #rotate { display: flex; } }
@@ -95,6 +125,8 @@
     <button id="me" class="hidden"><i id="meNum">1</i><span id="meName">Player</span> ✎</button>
     <div class="logo" id="logo">VECTOR<small>SPORTS</small></div>
     <div class="pill"><span id="connDot" class="dot"></span><span id="connText">Connecting…</span></div>
+    <button id="pauseBtn" class="chip">⏸ Pause</button>
+    <button id="plistBtn" class="chip hidden">Players</button>
     <button id="centerBtn" class="chip">Center</button>
   </header>
   <div id="hint"></div>
@@ -112,14 +144,51 @@
 
   <section id="names" class="hidden">
     <div class="sheet">
-      <h3>Players on this phone</h3>
-      <div id="slots"></div>
+      <h3 id="setupTitle">Your player</h3>
+      <div id="tabs" class="tabs"></div>
+      <div class="field"><label>Name</label><input id="nameIn" class="nameIn" maxlength="14" placeholder="Type your name" enterkeyhint="done"></div>
+      <div class="field"><label>Dress colour</label><div id="swatches" class="swatches"></div></div>
+      <div class="field"><label>Character</label>
+        <div class="seg"><button id="gBoy">Boy</button><button id="gGirl">Girl</button></div></div>
+      <button id="randomBtn" class="softBtn">🎲 Random look</button>
+      <div class="field"><label>Swing hand</label>
+        <div class="seg"><button id="hRight">Right-handed</button><button id="hLeft">Left-handed</button></div></div>
+      <div class="field"><label>Swing sensitivity: <span id="sensVal">Normal</span></label>
+        <div class="row2"><span class="tip">Low</span><input id="sensIn" type="range" min="50" max="200" step="10" value="100"><span class="tip">High</span></div></div>
+      <div id="setupErr" class="err"></div>
+      <div class="tip">Tip: turn off Auto-Lock while you play, so your phone stays connected.</div>
       <button id="hapticsBtn" class="chip" style="align-self:flex-start">Haptics: On</button>
       <div class="sheet-btns">
         <button id="addGuest">+ Add guest</button>
-        <button id="doneNames">Done</button>
+        <button id="doneNames">Continue</button>
       </div>
     </div>
+  </section>
+
+  <section id="plist" class="hidden" style="position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.25);display:flex;align-items:flex-end">
+    <div class="sheet" style="width:100%;background:var(--bg);border-radius:28px 28px 0 0;padding:18px 16px;display:flex;flex-direction:column;gap:10px">
+      <h3 style="margin:0">Players (host)</h3>
+      <div id="plistRows" class="plist" style="display:flex;flex-direction:column;gap:8px"></div>
+      <button id="plistDone" class="bigBtn">Done</button>
+    </div>
+  </section>
+
+  <section id="pauseSheet" class="hidden" style="position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:20px">
+    <div class="card" style="width:100%;display:flex;flex-direction:column;gap:12px">
+      <h2 id="pauseTitle">Paused</h2>
+      <p id="pauseText"></p>
+      <div id="pauseBtns" style="display:flex;flex-direction:column;gap:10px">
+        <button class="bigBtn" data-act="resume">Resume</button>
+        <button class="softBtn" data-act="restart">Restart</button>
+        <button class="softBtn" data-act="sports">Change sport</button>
+        <button class="softBtn" data-act="quit">Quit to title</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="kickedSheet" class="hidden" style="position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;gap:16px;justify-content:center;padding:24px">
+    <div class="card"><h2>You were removed by the host</h2><p>You can watch, or ask to join again.</p></div>
+    <button id="rejoinBtn" class="bigBtn">Join again</button>
   </section>
 
   <section id="start">
@@ -145,6 +214,10 @@
   let pid = store.get("vs_pid");
   if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set("vs_pid", pid); }
   let slots = [], inLobby = true, canAdd = true, myTurn = true;
+  let taken = {}, palette = [], isHost = false, roster = [], paused = false;
+  let edit = 0; // which of this phone's players the sheet is editing
+  const draft = {}; // per slot index: {name, color, gender, left, sens}
+  const confirming = {}; // slot index -> true while the server checks the colour
   const state = {
     ws: null, open: false, rtt: -1, orientation: null,
     accel: { x: 0, y: 0, z: 0 }, gyro: { alpha: 0, beta: 0, gamma: 0 },
@@ -162,7 +235,7 @@
     state.ws = ws;
     ws.onopen = () => {
       state.open = true; setConn("ok", "Connected");
-      ws.send(JSON.stringify({ type: "hello", pid, name: store.get("vs_name") || "" }));
+      ws.send(JSON.stringify({ type: "hello", pid }));
       ping();
     };
     ws.onclose = () => {
@@ -180,12 +253,32 @@
       } else if (m.type === "hint") {
         $("hint").textContent = m.text || "";
       } else if (m.type === "you") {
-        const first = !slots.length;
         slots = m.slots || []; inLobby = !!m.lobby; canAdd = !!m.can_add;
+        taken = m.taken || {}; palette = m.palette || []; isHost = !!m.host; roster = m.players || [];
+        $("kickedSheet").classList.toggle("hidden", !m.kicked);
         renderMe();
-        if (first && slots.length && inLobby && !store.get("vs_name") && state.sensorsOn) {
-          $("names").classList.remove("hidden"); renderSlots();
-        }
+        maybeOpenSetup();
+        if (!$("plist").classList.contains("hidden")) renderPlist();
+      } else if (m.type === "profile_err") {
+        delete confirming[m.index];
+        const d = draft[m.index];
+        if (d) d.color = "";
+        edit = m.index;
+        $("names").classList.remove("hidden");
+        renderSlots();
+        $("setupErr").textContent = m.text || "Try again";
+        haptic("double");
+      } else if (m.type === "kicked") {
+        $("kickedSheet").classList.remove("hidden");
+        $("names").classList.add("hidden");
+      } else if (m.type === "paused") {
+        paused = !!m.on;
+        $("pauseSheet").classList.toggle("hidden", !paused);
+        $("pauseTitle").textContent = m.title || "Paused";
+        $("pauseText").textContent = m.text || "";
+        $("pauseBtns").classList.toggle("hidden", !isHost);
+        [...$("pauseBtns").children].forEach((b) => b.classList.toggle("hidden", (m.actions || []).indexOf(b.dataset.act) < 0));
+        if (paused) releaseAll();
       } else if (m.type === "turn") {
         myTurn = !!m.mine;
         $("waitText").textContent = m.text || "Waiting…";
@@ -260,7 +353,7 @@
     }
     keepAwake();
     $("start").classList.add("hidden");
-    if (slots.length && inLobby && !store.get("vs_name")) { $("names").classList.remove("hidden"); renderSlots(); }
+    maybeOpenSetup();
     setTimeout(() => {
       if (!state.gotEvent) {
         $("start").classList.remove("hidden");
@@ -276,7 +369,8 @@
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && state.sensorsOn) keepAwake();
-    if (document.visibilityState !== "visible") releaseAll();
+    if (document.visibilityState !== "visible") { releaseAll(); send({ type: "away" }, true); }
+    else send({ type: "back" }, true);
   });
 
   // ---------- haptics ----------
@@ -312,56 +406,142 @@
   // ---------- players on this phone ----------
   function renderMe() {
     const me = $("me");
-    if (!slots.length) { me.classList.add("hidden"); $("logo").classList.remove("hidden"); return; }
-    me.classList.remove("hidden"); $("logo").classList.add("hidden");
-    $("meNum").textContent = slots[0].num;
-    $("meNum").style.background = "#" + slots[0].color;
-    $("meName").textContent = slots.length > 1 ? slots[0].name + " +" + (slots.length - 1) : slots[0].name;
+    if (!slots.length) { me.classList.add("hidden"); $("logo").classList.remove("hidden"); }
+    else {
+      me.classList.remove("hidden"); $("logo").classList.add("hidden");
+      $("meNum").textContent = slots[0].num;
+      $("meNum").style.background = "#" + slots[0].color;
+      $("meName").textContent = slots.length > 1 ? slots[0].name + " +" + (slots.length - 1) : slots[0].name;
+    }
+    $("plistBtn").classList.toggle("hidden", !(isHost && inLobby));
+    $("pauseBtn").classList.toggle("show", isHost && !inLobby);
     if (!$("names").classList.contains("hidden")) renderSlots();
   }
+  function maybeOpenSetup() {
+    if (!state.sensorsOn || !$("kickedSheet").classList.contains("hidden")) return;
+    slots.forEach((s, k) => { if (s.setup) delete confirming[k]; });
+    const i = slots.findIndex((s, k) => !s.setup && !confirming[k]);
+    if (i >= 0 && $("names").classList.contains("hidden")) {
+      edit = i; $("setupErr").textContent = "";
+      $("names").classList.remove("hidden"); renderSlots();
+    }
+  }
+  function d(i) {
+    const s = slots[i];
+    if (!draft[i] || draft[i].num !== s.num) {
+      draft[i] = { num: s.num, name: s.setup ? s.name : "", color: s.setup ? s.color : "",
+        gender: s.gender || "boy", left: !!s.left, sens: s.sens || 1 };
+    }
+    return draft[i];
+  }
+  function ownedBy(col) { // name of the other player who has this colour (or "")
+    const who = taken[col];
+    if (!who) return "";
+    const mine = slots.some((s) => s.setup && s.color === col);
+    return mine && slots[edit] && slots[edit].color === col ? "" : who;
+  }
   function renderSlots() {
-    const box = $("slots");
-    // keep text that is being typed
-    const typed = [...box.querySelectorAll("input")].map((i) => i.value);
-    box.innerHTML = "";
-    slots.forEach((s, idx) => {
+    if (!slots.length) return;
+    if (edit >= slots.length) edit = 0;
+    const dr = d(edit), s = slots[edit];
+    const locked = !inLobby && s.setup; // name/colour/character only change in the menus
+    $("setupTitle").textContent = s.setup ? "Edit player " + s.num : (s.guest ? "Set up guest " + s.num : "Set up your player");
+    // tabs when this phone has guests
+    const tabs = $("tabs"); tabs.innerHTML = "";
+    if (slots.length > 1) slots.forEach((x, i) => {
+      const b = document.createElement("button");
+      b.textContent = (x.setup ? x.name : "Player " + x.num);
+      b.className = i === edit ? "on" : "";
+      b.onclick = () => { readName(); edit = i; $("setupErr").textContent = ""; renderSlots(); };
+      tabs.appendChild(b);
+    });
+    if (document.activeElement !== $("nameIn")) $("nameIn").value = dr.name;
+    $("nameIn").disabled = locked;
+    // colours: taken by someone else = greyed with their name
+    const box = $("swatches"); box.innerHTML = "";
+    if (dr.color && ownedBy(dr.color)) {
+      $("setupErr").textContent = "That colour was just taken by " + ownedBy(dr.color) + " – pick another";
+      dr.color = "";
+    }
+    palette.forEach((c) => {
+      const b = document.createElement("button");
+      const who = ownedBy(c.color);
+      b.className = "sw" + (who ? " taken" : "") + (dr.color === c.color ? " sel" : "");
+      b.style.background = "#" + c.color;
+      b.innerHTML = who ? "<small>" + who.replace(/</g, "") + "</small>" : "";
+      b.disabled = !!who || locked;
+      b.onclick = () => { dr.color = c.color; $("setupErr").textContent = ""; haptic("tick"); renderSlots(); };
+      box.appendChild(b);
+    });
+    $("gBoy").className = dr.gender === "boy" ? "on" : "";
+    $("gGirl").className = dr.gender === "girl" ? "on" : "";
+    $("gBoy").disabled = $("gGirl").disabled = locked;
+    $("randomBtn").disabled = locked;
+    $("hRight").className = dr.left ? "" : "on";
+    $("hLeft").className = dr.left ? "on" : "";
+    $("sensIn").value = Math.round(dr.sens * 100);
+    $("sensVal").textContent = dr.sens < 0.85 ? "Low (for big swingers)" : dr.sens > 1.15 ? "High (for gentle swingers)" : "Normal";
+    $("addGuest").classList.toggle("hidden", !(inLobby && canAdd && slots.every((x) => x.setup)));
+    $("doneNames").textContent = s.setup ? "Done" : "Continue";
+  }
+  function readName() { if (slots[edit]) d(edit).name = $("nameIn").value.trim(); }
+  $("nameIn").addEventListener("input", readName);
+  $("nameIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("nameIn").blur(); });
+  $("gBoy").onclick = () => { const dr = d(edit); if (dr.gender !== "boy") { dr.gender = "boy"; send({ type: "look", index: edit, gender: "boy" }, true); } renderSlots(); };
+  $("gGirl").onclick = () => { const dr = d(edit); if (dr.gender !== "girl") { dr.gender = "girl"; send({ type: "look", index: edit, gender: "girl" }, true); } renderSlots(); };
+  $("randomBtn").onclick = () => {
+    const dr = d(edit);
+    send({ type: "look", index: edit, gender: dr.gender }, true); // new hair, skin, hair colour (see the TV)
+    if (!dr.color || ownedBy(dr.color)) {
+      const free = palette.filter((c) => !ownedBy(c.color));
+      if (free.length) dr.color = free[Math.floor(Math.random() * free.length)].color;
+    }
+    haptic("double"); renderSlots();
+  };
+  $("hRight").onclick = () => { d(edit).left = false; sendPrefs(); renderSlots(); };
+  $("hLeft").onclick = () => { d(edit).left = true; sendPrefs(); renderSlots(); };
+  $("sensIn").addEventListener("input", () => { d(edit).sens = $("sensIn").value / 100; renderSlots(); });
+  $("sensIn").addEventListener("change", sendPrefs);
+  function sendPrefs() { const dr = d(edit); send({ type: "prefs", index: edit, left: dr.left, sens: dr.sens }, true); }
+  $("me").addEventListener("click", () => { edit = 0; $("setupErr").textContent = ""; $("names").classList.remove("hidden"); renderSlots(); });
+  $("doneNames").addEventListener("click", () => {
+    readName();
+    const dr = d(edit), s = slots[edit];
+    if (!dr.name) { $("setupErr").textContent = "Type your name"; $("nameIn").focus(); return; }
+    if (!dr.color) { $("setupErr").textContent = "Pick a dress colour"; return; }
+    confirming[edit] = true;
+    send({ type: "profile", index: edit, name: dr.name, color: dr.color, gender: dr.gender, left: dr.left, sens: dr.sens }, true);
+    $("setupErr").textContent = "";
+    $("names").classList.add("hidden");
+    // the server answers with "you" (next unset slot opens) or "profile_err"
+  });
+  $("addGuest").addEventListener("click", () => { send({ type: "add_guest" }, true); $("names").classList.add("hidden"); });
+
+  // host: players list (remove someone), pause during a game
+  function renderPlist() {
+    const box = $("plistRows"); box.innerHTML = "";
+    roster.forEach((p) => {
       const row = document.createElement("div");
       row.className = "slot";
-      row.style.borderColor = "#" + s.color;
-      row.innerHTML = '<i style="background:#' + s.color + '">' + s.num + '</i>';
-      const inp = document.createElement("input");
-      inp.maxLength = 14; inp.value = typed[idx] !== undefined && typed.length === slots.length ? typed[idx] : s.name;
-      inp.placeholder = "Name"; inp.enterKeyHint = "done";
-      inp.addEventListener("change", sendNames);
-      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
-      row.appendChild(inp);
-      const hand = document.createElement("button");
-      hand.className = "hand";
-      hand.textContent = s.left ? "Left-handed" : "Right-handed";
-      hand.addEventListener("click", () => {
-        const left = slots.map((x) => !!x.left);
-        left[idx] = !left[idx];
-        send({ type: "hands", left }, true);
-      });
-      row.appendChild(hand);
-      if (s.guest && inLobby) {
+      row.style.borderColor = "#" + p.color;
+      row.innerHTML = '<i style="background:#' + p.color + '">' + p.num + "</i><b></b>";
+      row.querySelector("b").textContent = p.name + (p.host ? " (host)" : "") + (p.on ? "" : " · offline");
+      if (!p.host) {
         const rm = document.createElement("button");
         rm.textContent = "Remove";
-        rm.addEventListener("click", () => send({ type: "remove_guest", index: idx }, true));
+        rm.onclick = () => { send({ type: "kick", num: p.num }, true); haptic("tap"); };
         row.appendChild(rm);
       }
       box.appendChild(row);
     });
-    $("addGuest").classList.toggle("hidden", !(inLobby && canAdd));
   }
-  function sendNames() {
-    const names = [...$("slots").querySelectorAll("input")].map((i) => i.value.trim());
-    if (names[0]) store.set("vs_name", names[0]);
-    send({ type: "names", names }, true);
-  }
-  $("me").addEventListener("click", () => { $("names").classList.remove("hidden"); renderSlots(); });
-  $("doneNames").addEventListener("click", () => { sendNames(); $("names").classList.add("hidden"); });
-  $("addGuest").addEventListener("click", () => { sendNames(); send({ type: "add_guest" }, true); });
+  $("plistBtn").onclick = () => { $("plist").classList.remove("hidden"); renderPlist(); };
+  $("plistDone").onclick = () => $("plist").classList.add("hidden");
+  $("pauseBtn").onclick = () => { send({ type: "pause" }, true); haptic("tap"); };
+  [...$("pauseBtns").children].forEach((b) => b.addEventListener("click", () => {
+    send({ type: "pause_action", act: b.dataset.act }, true); haptic("tap");
+  }));
+  $("rejoinBtn").onclick = () => { send({ type: "rejoin" }, true); $("kickedSheet").classList.add("hidden"); };
 
   // ---------- buttons ----------
   const held = {};

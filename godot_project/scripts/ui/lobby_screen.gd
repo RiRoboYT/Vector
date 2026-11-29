@@ -10,11 +10,12 @@ var start_btn: PillButton
 var guest_btn: PillButton
 var back_btn: PillButton
 var sport := "Bowling"
+var _portraits: Array[AvatarPortrait] = []
 
 
 func _init() -> void:
 	super()
-	phone_hint = "Type your name above · press A on Start when everyone has joined"
+	phone_hint = "Press A on Start when everyone has joined"
 	start_btn = PillButton.new("Start", Vector2(260, 84))
 	start_btn.font_size = 36
 	start_btn.pressed.connect(func(): done.emit("start"))
@@ -35,7 +36,16 @@ func _process(delta: float) -> void:
 	start_btn.position = Vector2(size.x - 310, size.y - 104)
 	guest_btn.position = Vector2(size.x - 590, size.y - 97)
 	guest_btn.enabled = roster.any_connected() and roster.players.size() < Players.MAX_PLAYERS
-	start_btn.enabled = not roster.players.is_empty() or not roster.any_connected()
+	start_btn.enabled = (not roster.players.is_empty() or not roster.any_connected()) and roster.all_set_up()
+	# live portraits of everyone's character
+	while _portraits.size() < roster.players.size():
+		var pv := AvatarPortrait.new()
+		add_child(pv)
+		_portraits.append(pv)
+	while _portraits.size() > roster.players.size():
+		_portraits.pop_back().queue_free()
+	for i in _portraits.size():
+		_portraits[i].show_player(roster.players[i])
 
 
 func _draw() -> void:
@@ -73,22 +83,32 @@ func _draw() -> void:
 			var p: Players.Player = roster.players[i]
 			var on := p.pid == "keyboard" or roster.is_phone_connected(p.pid)
 			draw_style_box(UI.panel_style(UI.WHITE, p.color if on else UI.BORDER, 24, 4), r)
-			var cc := r.position + Vector2(48, sh * 0.5)
-			draw_circle(cc, 30, p.color if on else UI.BORDER)
+			var cc := r.position + Vector2(52, sh * 0.5)
+			draw_circle(cc, 44, Color(p.color, 0.25) if on else Color(UI.BORDER, 0.4))
+			if i < _portraits.size():
+				var pr := Rect2(cc - Vector2(48, 52), Vector2(96, 96))
+				draw_texture_rect(_portraits[i].texture(), pr, false, Color.WHITE if on else Color(1, 1, 1, 0.45))
+			var bc := r.position + Vector2(20, 20)
+			draw_circle(bc, 15, p.color if on else UI.BORDER)
 			var num := str(i + 1)
-			draw_string(f, cc + Vector2(-f.get_string_size(num, 0, -1, 30).x * 0.5, 11), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, UI.WHITE)
-			draw_string(f, r.position + Vector2(94, 46), p.name, HORIZONTAL_ALIGNMENT_LEFT, sw - 110, 30, UI.INK_DARK)
+			draw_string(f, bc + Vector2(-f.get_string_size(num, 0, -1, 18).x * 0.5, 7), num, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UI.WHITE)
+			var nm := p.name if p.set_up else "New player"
+			draw_string(f, r.position + Vector2(110, 46), nm, HORIZONTAL_ALIGNMENT_LEFT, sw - 126, 30, UI.INK_DARK if p.set_up else UI.INK_SOFT)
 			var sub := "Keyboard"
 			if p.pid != "keyboard":
 				if not on:
 					sub = "Phone disconnected"
+				elif not p.set_up:
+					sub = "Choosing name & colour…"
+				elif p.away:
+					sub = "Phone screen is off!"
 				elif p.guest:
 					sub = "Shares %s's phone" % roster.players_of(p.pid)[0].name
 				else:
 					sub = "Own phone"
 				if p.pid == roster.active_pid and roster.any_connected():
 					sub += "  ·  controlling"
-			draw_string(reg, r.position + Vector2(94, 80), sub, HORIZONTAL_ALIGNMENT_LEFT, sw - 110, 19, UI.INK)
+			draw_string(reg, r.position + Vector2(110, 80), sub, HORIZONTAL_ALIGNMENT_LEFT, sw - 110, 19, UI.INK)
 		else:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = Color(1, 1, 1, 0.35)

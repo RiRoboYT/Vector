@@ -32,6 +32,7 @@ var ball: BowlingBall
 var pins: Array[BowlingPin] = []
 var bowler: ToonRig
 var camera: Camera3D
+var replay: Replay
 var hud: BowlingHud
 var scores: Array[BowlingScore] = []
 var cur := 0 # current player index
@@ -99,6 +100,7 @@ func _ready() -> void:
 	hud.to_menu.connect(func(): finished.emit("menu"))
 	roster.gyro_sample.connect(_on_gyro)
 	_new_game()
+	_start_replay_recording()
 	if OS.get_cmdline_user_args().has("--test-results"): # test helper
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
@@ -212,8 +214,6 @@ func _process(delta: float) -> void:
 	hud.set_pins(_standing_mask())
 	hud.set_compact(state == State.AIM or state == State.SWING or state == State.ROLL)
 	_refresh_hud()
-	if Input.is_key_pressed(KEY_ESCAPE) and state != State.SWING:
-		finished.emit("menu")
 
 
 func _update_aim(delta: float) -> void:
@@ -370,9 +370,11 @@ func _count_result() -> void:
 	var text := ""
 	if _standing_before == 10 and knocked == 10:
 		text = "STRIKE!"
+		SessionStats.add("Bowling", "strikes", player().name)
 		phone_message.emit({"to": player().pid, "type": "haptic", "p": "strong"})
 	elif _standing_before < 10 and standing == 0:
 		text = "SPARE!"
+		SessionStats.add("Bowling", "spares", player().name)
 		phone_message.emit({"to": player().pid, "type": "haptic", "p": "double"})
 	elif knocked == 0:
 		text = "GUTTER" if _gutter else "MISS"
@@ -382,6 +384,11 @@ func _count_result() -> void:
 	print("[bowling] %s: %s  (knocked %d, total %d)" % [player().name, text, knocked, score.total()])
 	hud.big_message(text, text.ends_with("!"))
 	if text.ends_with("!"):
+		var who := player()
+		replay.mark(3.0 if text == "STRIKE!" else 2.0, "%s · %s" % [who.name, text.trim_suffix("!").capitalize()], func():
+			bowler.set_look(Character.seed_for(who.name), who.color)
+			ball.set_color(who.color)
+			bowler.set_ghost(0.0))
 		bowler.react("cheer", 2.0)
 		if text == "STRIKE!":
 			hud.add_child(Confetti.new(90))
@@ -416,9 +423,21 @@ func _next_player() -> void:
 			return
 	# everyone has finished
 	state = State.OVER
+	var names: Array = []
+	var top := -1
+	for i in roster.players.size():
+		names.append(roster.players[i].name)
+		top = maxi(top, scores[i].total())
+		SessionStats.best("Bowling", "best_score", roster.players[i].name, scores[i].total())
+	var winners: Array = []
+	if roster.players.size() > 1:
+		for i in roster.players.size():
+			if scores[i].total() == top:
+				winners.append(roster.players[i].name)
+	SessionStats.match_result("Bowling", names, winners)
 	roster.lock_to("")
 	Pad.pointer_visible = true
-	hud.show_results(scores, roster.players)
+	replay.play_best(func(): hud.show_results(scores, roster.players))
 	phone_message.emit({"to": "*", "type": "turn", "mine": true, "text": ""})
 	phone_message.emit({"to": "*", "type": "hint", "text": "Point and press A"})
 
@@ -622,3 +641,25 @@ func _flat(poly: PackedVector2Array) -> ArrayMesh:
 	for i in idx:
 		st.add_vertex(Vector3(poly[i].x, 0, poly[i].y))
 	return st.commit()
+
+
+## Main runs the "everyone tap A or B" skip vote while this is true.
+func skippable() -> bool:
+	return state == State.RESULT or (replay != null and replay.playing)
+
+
+func skip() -> void:
+	if replay and replay.playing:
+		replay.skip()
+	else:
+		_state_t = 99.0
+
+
+func _start_replay_recording() -> void:
+	replay = Replay.new()
+	replay.camera = camera
+	add_child(replay)
+	replay.track(ball)
+	for p in pins:
+		replay.track(p)
+	replay.track_toon(bowler)
