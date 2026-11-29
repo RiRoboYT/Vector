@@ -203,7 +203,7 @@ func _build_sides() -> void:
 	field_pos = _preset(score.max_outside_circle())
 	for i in 9:
 		play.fielders.append(play.make_mover(teams[field_team()].names[i + 2], fcol, field_pos[i], i < 5))
-	play.keeper = play.make_mover(teams[field_team()].names[1], fcol.darkened(0.2), Vector3(0.3, 0, 9.0))
+	play.keeper = play.make_mover(teams[field_team()].names[1], fcol.darkened(0.2), Vector3(0.3, 0, 9.0), true, "keep")
 	play.bowler = play.make_mover(teams[field_team()].names[0], fcol, Vector3(0.6, 0, CricketField.BOWL_Z - 10))
 	play.runners.append(play.make_runner(batter_names[0], bcol, 0))
 	play.runners.append(play.make_runner(batter_names[1], bcol, 1))
@@ -285,6 +285,7 @@ func _begin_ball() -> void:
 	_apply_field()
 	bowler_name = teams[field_team()].names[_bowler_idx % teams[field_team()].names.size()]
 	play.bowler.name = bowler_name
+	field.set_screen("%s  %d/%d\nOvers %s" % [teams[bat_team].name.to_upper(), score.cur().runs, score.cur().wickets, score.over_text()])
 	var bc := play.bowler.ch
 	bc.hand_targets = false
 	bc.bowling = true
@@ -940,6 +941,7 @@ func _on_play_finished(kind_s: String, runs: int, detail: String) -> void:
 				text = "%d run%s" % [runs, "" if runs == 1 else "s"] if runs > 0 else "Dot ball"
 	print("[cricket] %s %s  ->  %s  (%d/%d, %s ov)" % [teams[bat_team].name, striker, text, score.cur().runs, score.cur().wickets, score.over_text()])
 	hud.big_message(text, kind_s in ["four", "six", "caught", "bowled", "runout"])
+	field.set_screen("%s\n%s  %d/%d" % [text, teams[bat_team].name.to_upper(), score.cur().runs, score.cur().wickets])
 	# crowd and players react
 	if out:
 		Crowd.cheer(1.0)

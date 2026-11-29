@@ -45,7 +45,7 @@ var _collect_t := 0.0
 
 
 class Mover:
-	var ch: Character
+	var ch: ToonRig
 	var home := Vector3.ZERO
 	var target := Vector3.ZERO
 	var vel := Vector3.ZERO
@@ -93,7 +93,7 @@ class Mover:
 
 
 class Runner:
-	var ch: Character
+	var ch: ToonRig
 	var bat: CricketBat
 	var name := ""
 	var end := 0 # 0 = striker's end, 1 = bowler's end
@@ -129,11 +129,14 @@ func _ready() -> void:
 
 # ----------------------------------------------------------------- setup
 
-func make_mover(name: String, shirt: Color, home: Vector3, shadows := true) -> Mover:
+func make_mover(name: String, shirt: Color, home: Vector3, shadows := true, gear := "") -> Mover:
 	var m := Mover.new()
-	m.ch = Character.new()
+	m.ch = ToonRig.new()
 	m.ch.shirt = shirt
-	m.ch.pants = Color(0.95, 0.95, 0.95)
+	m.ch.pants = shirt.darkened(0.45) # coloured T20 kit
+	m.ch.shoes = Color(0.95, 0.95, 0.97)
+	m.ch.gear = gear
+	m.ch.look_seed = absi(hash(name)) % 100000
 	m.ch.outfit = "cricket"
 	m.ch.hand_targets = true
 	m.ch.shadows = shadows
@@ -147,9 +150,12 @@ func make_mover(name: String, shirt: Color, home: Vector3, shadows := true) -> M
 
 func make_runner(name: String, shirt: Color, end: int) -> Runner:
 	var r := Runner.new()
-	r.ch = Character.new()
+	r.ch = ToonRig.new()
 	r.ch.shirt = shirt
-	r.ch.pants = Color(0.95, 0.95, 0.95)
+	r.ch.pants = shirt.darkened(0.45)
+	r.ch.shoes = Color(0.95, 0.95, 0.97)
+	r.ch.gear = "bat"
+	r.ch.look_seed = absi(hash(name)) % 100000
 	r.ch.outfit = "cricket"
 	r.ch.hand_targets = true
 	add_child(r.ch)

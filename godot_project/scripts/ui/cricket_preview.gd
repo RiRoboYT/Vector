@@ -22,7 +22,7 @@ func _ready() -> void:
 	rig.apply_rotation(BatterRig.swing_rotation(-0.9, 0.0))
 	var spots := [Vector3(0.0, 0, 1.9), Vector3(1.8, 0, 3.4), Vector3(16, 0, -1), Vector3(-16, 0, -10), Vector3(8, 0, -20), Vector3(0.9, 0, CricketField.BOWL_Z - 6.0)]
 	for p in spots:
-		var c := Character.new()
+		var c := ToonRig.new()
 		c.shirt = CricketGame.TEAM_COLORS[1]
 		c.pants = Color(0.95, 0.95, 0.95)
 		c.outfit = "cricket"

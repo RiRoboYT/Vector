@@ -7,7 +7,7 @@ extends Node3D
 ## (so the bat copies the phone 1:1). The CPU builds R from a swing angle.
 ## Stance: bat hanging vertically by the back toe, face towards the bowler.
 
-var character: Character
+var character: ToonRig
 var bat: CricketBat
 var left_handed := false
 var stance_x := 0.0 # sideways shuffle across the crease (◀ ▶)
@@ -25,9 +25,11 @@ func setup(team_shirt: Color, lefty: bool) -> void:
 	left_handed = lefty
 	if character:
 		character.queue_free()
-	character = Character.new()
+	character = ToonRig.new()
+	character.gear = "bat"
 	character.shirt = team_shirt
-	character.pants = Color(0.95, 0.95, 0.95) # cricket whites
+	character.pants = team_shirt.darkened(0.45) # coloured T20 kit
+	character.shoes = Color(0.95, 0.95, 0.97)
 	character.outfit = "cricket"
 	character.hand_targets = true
 	add_child(character)

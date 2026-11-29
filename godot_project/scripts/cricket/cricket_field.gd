@@ -68,7 +68,7 @@ float noise(vec2 p) {
 float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.07; a *= 0.5; } return v; }
 void fragment() {
 	vec2 p = wpos.xz;
-	vec3 clay = vec3(0.70, 0.62, 0.45) * (0.85 + 0.25 * fbm(p * 1.7));
+	vec3 clay = vec3(0.6, 0.5, 0.33) * (0.85 + 0.25 * fbm(p * 1.7));
 	// a thin covering of grass, thicker towards the edges of the strip
 	float cover = 0.25 + 0.5 * smoothstep(0.7, 1.5, abs(p.x));
 	cover *= 0.7 + 0.6 * fbm(p * 3.0);
@@ -76,7 +76,7 @@ void fragment() {
 	// dry, scuffed, lighter ends where the bowlers land and the batters stand
 	float wear = (1.0 - smoothstep(0.0, 3.0, abs(p.y + 1.4))) + (1.0 - smoothstep(0.0, 3.0, abs(p.y + 18.7)));
 	wear *= 1.0 - smoothstep(0.4, 1.2, abs(p.x));
-	clay = mix(clay, vec3(0.78, 0.70, 0.54), clamp(wear, 0.0, 1.0) * 0.6 * (0.6 + 0.6 * fbm(p * 4.0)));
+	clay = mix(clay, vec3(0.7, 0.6, 0.42), clamp(wear, 0.0, 1.0) * 0.6 * (0.6 + 0.6 * fbm(p * 4.0)));
 	// hairline cracks
 	float aa = clamp(1.0 - length(fwidth(p)) * 30.0, 0.0, 1.0);
 	float k = abs(noise(p * vec2(22.0, 14.0)) - 0.5);
@@ -137,7 +137,8 @@ func _ready() -> void:
 
 
 func _environment() -> void:
-	Look.setup(self, "evening", 70.0)
+	var sun := Look.setup(self, "day", 70.0) # sunny afternoon
+	sun.rotation = Vector3(deg_to_rad(-55), deg_to_rad(35), 0)
 
 
 func _ground() -> void:
@@ -332,6 +333,8 @@ func _circle_and_rope() -> void:
 	bmat.roughness = 0.5
 	bmi.material_override = bmat
 	add_child(bmi)
+	# big video screen high on the stands, facing the square
+	bigscreen = Props.scoreboard(self, CENTER + Vector3(BOUNDARY + 24.0, 17.0, -8.0), -PI * 0.5 + 0.15, Vector2(16.0, 7.5), "VECTOR CRICKET CUP", true)
 	# sight screens behind each end
 	for z in [CENTER.z + BOUNDARY + 5.0, CENTER.z - BOUNDARY - 5.0]:
 		var ss := MeshInstance3D.new()
@@ -368,6 +371,9 @@ func _stands() -> void:
 		if j == prof.size() - 2:
 			col = Color("e9edf1")
 		for k in seg:
+			# coloured seating blocks round the bowl
+			if j % 2 == 0 and j > 0 and j < prof.size() - 2:
+				col = [Color("2f6fc4"), Color("e9edf1"), Color("f2a33a"), Color("2f6fc4"), Color("e9edf1"), Color("2fae6b")][(k / 8) % 6]
 			var t0 := TAU * k / seg
 			var t1 := TAU * (k + 1) / seg
 			var v := [
@@ -474,6 +480,14 @@ func _stands() -> void:
 		head.position = base + Vector3(0, 39, 0)
 		head.look_at_from_position(head.position, CENTER + Vector3(0, 10, 0))
 		add_child(head)
+
+
+var bigscreen: Label3D
+
+
+func set_screen(text: String) -> void:
+	if bigscreen:
+		bigscreen.text = text
 
 
 static var _tex := {}

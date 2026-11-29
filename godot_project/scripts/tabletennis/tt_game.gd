@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 			if _t > 2.2:
 				_setup_point()
 		Phase.SERVE:
-			ball.hold(server.character.hand_l_world + Vector3(0, 0.04, 0))
+			ball.hold(server.character.left_hand() + Vector3(0, 0.04, 0))
 			if not is_human(server) and _t > 1.0:
 				_toss()
 		Phase.TOSS:

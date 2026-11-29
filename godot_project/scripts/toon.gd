@@ -258,11 +258,6 @@ func left_hand() -> Vector3:
 	return _bone_pos("hand_l")
 
 
-var hand_l_world: Vector3:
-	get:
-		return left_hand()
-
-
 func _bone_pos(bone: String) -> Vector3:
 	if skeleton == null:
 		return global_position
