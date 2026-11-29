@@ -230,7 +230,12 @@ def cap(z_cut, grow=1.07, front_cut=0.25):
     bm.from_mesh(o.data)
     bmesh.ops.scale(bm, vec=Vector(EGG), verts=bm.verts)
     z_cut *= EGG[2]
-    kill = [v for v in bm.verts if v.co.z < z_cut or (v.co.y < -HEAD_R * EGG[1] * 0.55 and v.co.z < HEAD_R * EGG[2] * front_cut)]
+    # front: cut at the forehead line; back: hair comes down to the nape
+    back_cut = min(z_cut, -HEAD_R * EGG[2] * 0.62)
+    def cut_z(v):
+        t = max(0.0, min(1.0, (v.co.y + HEAD_R * 0.3) / (HEAD_R * 0.9)))  # 0 front .. 1 back
+        return z_cut + (back_cut - z_cut) * t
+    kill = [v for v in bm.verts if v.co.z < cut_z(v) or (v.co.y < -HEAD_R * EGG[1] * 0.55 and v.co.z < HEAD_R * EGG[2] * front_cut)]
     bmesh.ops.delete(bm, geom=kill, context='VERTS')
     bm.to_mesh(o.data)
     bm.free()

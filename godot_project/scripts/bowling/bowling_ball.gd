@@ -36,6 +36,7 @@ func _init() -> void:
 	mi.mesh = sm
 	mi.material_override = _marble_material()
 	add_child(mi)
+	_mi = mi
 	# finger holes: dark recessed discs sitting flush with the surface
 	var hole_mat := StandardMaterial3D.new()
 	hole_mat.albedo_color = Color("0b0f1a")
@@ -128,6 +129,18 @@ void fragment() {
 """
 
 static var _marble: ShaderMaterial
+var _mi: MeshInstance3D
+
+
+## Marble swirl in a player's colour.
+func set_color(c: Color) -> void:
+	if _mi == null:
+		return
+	var m := _marble_material().duplicate() as ShaderMaterial
+	m.set_shader_parameter("deep", c.darkened(0.55))
+	m.set_shader_parameter("mid", c)
+	m.set_shader_parameter("light", c.lightened(0.55))
+	_mi.material_override = m
 
 
 static func _marble_material() -> ShaderMaterial:

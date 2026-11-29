@@ -29,8 +29,12 @@ float fill(float d, float aa) { return 1.0 - smoothstep(-aa, aa, d); }
 void fragment() {
 	// face space (glTF flips V): x = around the head (0 = front), y = up, in head radii
 	vec2 p = vec2((UV.x - 0.5) * 6.2832, (UV.y - 0.5) * 3.1416);
-	float aa = max(fwidth(p.x), fwidth(p.y)) * 0.75;
+	float aa = min(max(fwidth(p.x), fwidth(p.y)) * 0.75, 0.05);
 	vec3 c = skin;
+	if (abs(p.x) > 1.4) { // back of the head: plain skin (no seam artefacts)
+		ALBEDO = skin;
+		ROUGHNESS = 0.6;
+	} else {
 	vec3 line = vec3(0.24, 0.15, 0.12);
 	// soft rosy cheeks
 	for (int s = -1; s <= 1; s += 2) {
@@ -83,6 +87,7 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.6;
+	}
 	RIM = 0.2;
 	RIM_TINT = 0.5;
 }
@@ -121,8 +126,7 @@ var _react_left := -1.0
 var _base := "Idle"
 
 
-func _ready() -> void:
-	_load_shared()
+func _pick_look() -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	if look_seed >= 0:
 		rng.seed = look_seed * 7919 + 17
@@ -132,6 +136,33 @@ func _ready() -> void:
 	hair_color = HAIRS[rng.randi() % HAIRS.size()]
 	hair_style = STYLES[rng.randi() % STYLES.size()]
 	_next_blink = rng.randf_range(1.0, 3.5)
+	return rng
+
+
+## Switch to another person / shirt colour (e.g. the next bowler).
+func set_look(seed: int, p_shirt: Color) -> void:
+	if seed == look_seed and p_shirt == shirt and model != null:
+		return
+	look_seed = seed
+	shirt = p_shirt
+	if model == null:
+		return
+	# undo the glass look first so the new clothes become the solid look
+	var was_ghost := _ghost_on
+	for mi in _ghost_cache:
+		if is_instance_valid(mi):
+			(mi as MeshInstance3D).material_override = _ghost_cache[mi]
+	_ghost_cache.clear()
+	_ghost_on = false
+	_pick_look()
+	_dress()
+	if was_ghost:
+		set_ghost(1.0)
+
+
+func _ready() -> void:
+	_load_shared()
+	var rng := _pick_look()
 	model = _scene.instantiate()
 	add_child(model)
 	model.rotation.y = PI # the model faces +Z; our characters face -Z
@@ -247,6 +278,33 @@ func play(name: String, blend := 0.2) -> void:
 	_base = name
 	if reaction == "":
 		anim.play(name, blend)
+
+
+# --------------------------------------------------------------- ghost
+static var _ghost_mat: ShaderMaterial
+var _ghost_cache := {}
+var _ghost_on := false
+
+
+## Glassy see-through look (aiming in bowling). strength 0 = solid.
+func set_ghost(strength: float) -> void:
+	if _ghost_mat == null:
+		var sh := Shader.new()
+		sh.code = Character.GHOST_SHADER
+		_ghost_mat = ShaderMaterial.new()
+		_ghost_mat.shader = sh
+	_ghost_on = strength > 0.0
+	if model == null:
+		return
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if not _ghost_cache.has(mi):
+			_ghost_cache[mi] = mi.material_override
+		mi.material_override = _ghost_mat if _ghost_on else _ghost_cache[mi]
+
+
+func set_ghost_tint(c: Color) -> void:
+	if _ghost_mat:
+		_ghost_mat.set_shader_parameter("tint", c.lerp(Color.WHITE, 0.45))
 
 
 ## World positions of the hands (after IK).

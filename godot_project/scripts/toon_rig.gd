@@ -29,6 +29,9 @@ var head_tilt := 0.0
 ## Bowling arm: swing_angle 0 = hanging, + forward, - back (radians).
 var bowling := false
 var swing_angle := 0.0
+var hand_world: Vector3:
+	get:
+		return right_hand()
 
 
 func _ready() -> void:

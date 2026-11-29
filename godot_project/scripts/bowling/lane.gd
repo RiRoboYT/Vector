@@ -205,7 +205,7 @@ func _build_hall() -> void:
 	var bk := BoxMesh.new()
 	bk.size = Vector3(30, 8, 0.2)
 	back.mesh = bk
-	back.material_override = _mat(Color("e9dcc2"), 0.9)
+	back.material_override = _mat(Color("f2f4f7"), 0.9)
 	back.position = Vector3(0, 4, -DECK_END - 1.9)
 	add_child(back)
 	var ceil := MeshInstance3D.new()
@@ -354,19 +354,6 @@ func _build_extras() -> void:
 			b.material_override = bmat
 			b.position = Vector3(x, 0.7, 2.4 + i * 0.28)
 			add_child(b)
-	# other people bowling on the neighbouring lanes
-	var spots := [Vector3(-LANE_PITCH * 2, 0, 2.2), Vector3(LANE_PITCH, 0, 3.4), Vector3(LANE_PITCH * 2 + 0.4, 0, 4.0)]
-	for i in spots.size():
-		var c := Character.new()
-		c.outfit = "bowling"
-		c.look_seed = 900 + i
-		c.shirt = [Color("e8574a"), Color("3fae5d"), Color("8d6fd6")][i]
-		c.bowling = true
-		c.shadows = false
-		add_child(c)
-		c.position = spots[i]
-		c.rotation.y = [0.0, 0.4, PI * 0.85][i]
-		c.swing_angle = [0.3, -0.1, 0.0][i]
 
 
 func _build_environment() -> void:
@@ -430,41 +417,34 @@ func _lane_texture() -> ImageTexture:
 
 ## Cream panels with seams, white trim and a blue lower band (tiles every 4 m).
 func _wall_texture() -> ImageTexture:
+	# bright modern: white panels, a bold multicolour stripe band, light grey base
 	var w := 512
 	var h := 512
 	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
-	var band := int(h * 0.30)
+	var cols := [Color("31b8e8"), Color("ffb020"), Color("ff5d73"), Color("7ed957")]
 	for y in h:
-		var shade := 1.0 - float(y) / h * 0.06
+		var shade := 1.0 - float(y) / h * 0.04
 		for x in w:
-			var c: Color
-			if y >= h - band:
-				# blue band with soft diagonal stripes
-				var d := (x + y) % 48
-				c = Color("2f9fd6") if d < 30 else Color("3aaee3")
-			else:
-				c = Color("f1e6cf") * shade
-				if x % 256 < 3: # panel seams
-					c = Color("d9c9a8")
+			var c := Color("f7f8fa") * shade
+			if x % 256 < 2:
+				c = Color("e3e7ec") # panel seams
+			# diagonal colour stripes in the middle band
+			if y > h * 0.55 and y < h * 0.72:
+				var d := int((x + (y - h * 0.55) * 0.8) / 64.0)
+				c = cols[d % cols.size()]
+			if y >= h * 0.82:
+				c = Color("dfe4ea")
 			c.a = 1.0
 			img.set_pixel(x, y, c)
-	# white trim between band and panels
-	for y in range(h - band - 10, h - band):
-		for x in w:
-			img.set_pixel(x, y, Color("fafafa") if y < h - band - 3 else Color("c9d6df"))
-	# a picture-rail line near the top
-	for y in range(40, 46):
-		for x in w:
-			img.set_pixel(x, y, Color("31b8e8"))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
-## Classic alley carpet: deep navy with colourful confetti shapes.
+## Bright carpet: light blue-grey with colourful confetti shapes.
 func _carpet_texture() -> ImageTexture:
 	var n := 256
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	img.fill(Color("1e2a4a"))
+	img.fill(Color("cfd9e6"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	var cols := [Color("31b8e8"), Color("ffb020"), Color("e0533d"), Color("7ed957"), Color("b07cf0")]

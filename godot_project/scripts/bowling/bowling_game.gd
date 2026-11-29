@@ -30,7 +30,7 @@ var roster: Players
 var lane: BowlingLane
 var ball: BowlingBall
 var pins: Array[BowlingPin] = []
-var bowler: Character
+var bowler: ToonRig
 var camera: Camera3D
 var hud: BowlingHud
 var scores: Array[BowlingScore] = []
@@ -78,7 +78,8 @@ func _ready() -> void:
 		pins.append(p)
 	ball = BowlingBall.new()
 	add_child(ball)
-	bowler = Character.new()
+	bowler = ToonRig.new()
+	bowler.pants = Color("2b2f45")
 	bowler.bowling = true
 	bowler.outfit = "bowling"
 	add_child(bowler)
@@ -138,6 +139,7 @@ func _start_turn() -> void:
 	_approach = 0.0
 	_post_t = 0.0
 	bowler.set_look(Character.seed_for(player().name), player().color) # each player bowls as their own person
+	ball.set_color(player().color)
 	bowler.set_ghost(1.0)
 	ball_x = _aims[cur].x
 	angle = _aims[cur].y
