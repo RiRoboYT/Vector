@@ -116,6 +116,10 @@ var reaction := "" # "", "cheer", "sad"
 var model: Node3D
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
+## Emitted every frame once the arm IK has posed the skeleton: the moment to
+## place anything held in the hands (rackets, swords, balls).
+signal posed
+
 var hand_r_target: Node3D
 var hand_l_target: Node3D
 var _ik: TwoBoneIK3D
@@ -189,7 +193,13 @@ func _ready() -> void:
 		_ik.set_middle_bone_name(i, "lowerarm_" + s)
 		_ik.set_end_bone_name(i, "hand_" + s)
 		_ik.set_target_node(i, _ik.get_path_to(hand_r_target if i == 0 else hand_l_target))
+		# elbow hint: out to the side, low and behind (the solver needs a pole)
+		var pole := Node3D.new()
+		add_child(pole)
+		pole.position = Vector3(0.55 if i == 0 else -0.55, 0.35, 0.45)
+		_ik.set_pole_node(i, _ik.get_path_to(pole))
 	_ik.influence = 0.0
+	_ik.modification_processed.connect(_on_posed)
 	if not shadows:
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -307,19 +317,51 @@ func set_ghost_tint(c: Color) -> void:
 		_ghost_mat.set_shader_parameter("tint", c.lerp(Color.WHITE, 0.45))
 
 
+## Attach a prop to a bone (helmets, masks, gloves...).
+func attach(bone: String, node: Node3D) -> void:
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = bone_name(bone)
+	skeleton.add_child(ba)
+	ba.add_child(node)
+
+
+## Real skeleton bone name (the importer renames "Head" to "Head_2").
+func bone_name(bone: String) -> String:
+	if skeleton.find_bone(bone) >= 0:
+		return bone
+	for i in skeleton.get_bone_count():
+		if skeleton.get_bone_name(i).begins_with(bone + "_"):
+			return skeleton.get_bone_name(i)
+	return bone
+
+
 ## World positions of the hands (after IK).
+## Hand positions as last drawn (after IK). Inside a `posed` handler they are
+## exact for this frame; elsewhere they are at most one frame old.
 func right_hand() -> Vector3:
-	return _bone_pos("hand_r")
+	return _rh if _posed_once else _bone_pos("hand_r")
 
 
 func left_hand() -> Vector3:
-	return _bone_pos("hand_l")
+	return _lh if _posed_once else _bone_pos("hand_l")
+
+
+var _rh := Vector3.ZERO
+var _lh := Vector3.ZERO
+var _posed_once := false
+
+
+func _on_posed() -> void:
+	_rh = _bone_pos("hand_r")
+	_lh = _bone_pos("hand_l")
+	_posed_once = true
+	posed.emit()
 
 
 func _bone_pos(bone: String) -> Vector3:
 	if skeleton == null:
 		return global_position
-	var i := skeleton.find_bone(bone)
+	var i := skeleton.find_bone(bone_name(bone))
 	return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
 
 

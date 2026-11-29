@@ -607,7 +607,7 @@ func _haptic(p: TTPlayer, kind: String) -> void:
 func _cam_for(team: int) -> Array:
 	var f := 1.0 if team == 0 else -1.0
 	var bx := ball.global_position.x if ball.mode == TTBall.Mode.FLYING else 0.0
-	return [Vector3(bx * 0.25 + 0.7 * f, 3.05, f * 3.35), Vector3(bx * 0.15 + 0.1 * f, 0.55, -f * 0.45)]
+	return [Vector3(bx * 0.25 + 0.75 * f, 3.15, f * 3.45), Vector3(bx * 0.15 + 0.1 * f, 0.5, -f * 0.5)]
 
 
 func _update_camera(delta: float) -> void:

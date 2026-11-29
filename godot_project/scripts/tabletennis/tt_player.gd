@@ -4,6 +4,10 @@ extends TennisPlayer
 ## (red and black rubbers on a wooden blade) and a lower, quicker stance.
 
 
+func _init() -> void:
+	size = 1.0
+
+
 func _make_racket() -> Node3D:
 	var r := Node3D.new()
 	var handle := MeshInstance3D.new()

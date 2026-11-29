@@ -6,9 +6,12 @@ extends Node3D
 
 const RUN_SPEED := 6.0
 const ACCEL := 14.0
-const SC := 1.2 # toon size on court
-const SHOULDER_H := 0.9 * SC
-const REACH := 0.34 * SC
+## Toon size (tennis 1.2; table tennis smaller).
+var size := 1.2
+var SHOULDER_H: float:
+	get: return 0.9 * size
+var REACH: float:
+	get: return 0.34 * size
 
 var team := 0
 var slot := 0
@@ -39,7 +42,7 @@ func setup(p_team: int, p_slot: int, shirt: Color, p_name: String) -> void:
 	character.shoes = shirt.darkened(0.35)
 	character.look_seed = Character.seed_for(p_name) if p_name != "" else -1
 	add_child(character)
-	character.scale = Vector3.ONE * SC
+	character.scale = Vector3.ONE * size
 	racket = _make_racket()
 	add_child(racket)
 	racket.top_level = true
@@ -145,7 +148,7 @@ func _process(delta: float) -> void:
 			swing_kind = ""
 			swing_t = 0.0
 	var basis := Basis(Vector3.UP, face)
-	var sh := global_position + basis * Vector3(0.16 * SC, SHOULDER_H, 0)
+	var sh := global_position + basis * Vector3(0.16 * size, SHOULDER_H, 0)
 	var hand_r: Vector3
 	var hand_l: Vector3
 	var head_dir: Vector3 # direction the racket points from the hand
@@ -157,10 +160,10 @@ func _process(delta: float) -> void:
 			var ang := lerpf(deg_to_rad(-120.0), deg_to_rad(80.0), e)
 			var h := lerpf(-0.12, 0.12, e) # low to high (topspin brush)
 			var dir := basis * Vector3(sin(ang) * side, 0, -cos(ang)).normalized()
-			var pivot := global_position + basis * Vector3(0.16 * SC * side, SHOULDER_H, 0)
-			hand_r = pivot + dir * REACH * 0.95 + Vector3(0, h * SC, 0)
+			var pivot := global_position + basis * Vector3(0.16 * size * side, SHOULDER_H, 0)
+			hand_r = pivot + dir * REACH * 0.95 + Vector3(0, h * size, 0)
 			head_dir = (dir + Vector3(0, 0.15, 0)).normalized()
-			hand_l = hand_r + basis * Vector3(-0.08, -0.03, 0.05) * SC if swing_kind == "bh" else global_position + basis * Vector3(-0.22, 0.8, -0.2) * SC
+			hand_l = hand_r + basis * Vector3(-0.08, -0.03, 0.05) * size if swing_kind == "bh" else global_position + basis * Vector3(-0.22, 0.8, -0.2) * size
 		"serve":
 			var e2 := ease(swing_t, -1.6)
 			var a := lerpf(deg_to_rad(-200.0), deg_to_rad(40.0), e2)
@@ -168,12 +171,12 @@ func _process(delta: float) -> void:
 			var fwd := basis * Vector3(0, 0, -1) * sin(a) * -1.0
 			hand_r = sh + (up + fwd).normalized() * REACH
 			head_dir = (hand_r - sh).normalized()
-			hand_l = global_position + basis * Vector3(-0.2, 0.85, -0.2) * SC
+			hand_l = global_position + basis * Vector3(-0.2, 0.85, -0.2) * size
 		_:
 			# ready position, or the toss before a serve
-			hand_r = global_position + basis * Vector3(0.24, 0.66, -0.22) * SC
+			hand_r = global_position + basis * Vector3(0.24, 0.66, -0.22) * size
 			head_dir = (basis * Vector3(0.45, 0.8, -0.4)).normalized()
-			hand_l = global_position + basis * Vector3(-0.1, 0.68 + serve_toss * 0.5, -0.24 - serve_toss * 0.05) * SC
+			hand_l = global_position + basis * Vector3(-0.1, 0.68 + serve_toss * 0.5, -0.24 - serve_toss * 0.05) * size
 	if c.reaction != "":
 		c.set_hands(hand_r, hand_l, 0.0)
 		hand_r = c.right_hand()
@@ -189,3 +192,11 @@ func _process(delta: float) -> void:
 	x = x.normalized()
 	var y := z.cross(x)
 	racket.global_transform = Transform3D(Basis(x, y, z), hand_r)
+	if not c.posed.is_connected(_grip):
+		c.posed.connect(_grip)
+
+
+
+## Snap the racket into the hand once the IK has posed the arm this frame.
+func _grip() -> void:
+	racket.global_position = character.right_hand()

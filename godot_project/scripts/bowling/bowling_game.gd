@@ -83,6 +83,10 @@ func _ready() -> void:
 	bowler.bowling = true
 	bowler.outfit = "bowling"
 	add_child(bowler)
+	bowler.posed.connect(func():
+		# keep the ball in the hand exactly as the arm is drawn this frame
+		if state == State.AIM or state == State.SWING or state == State.TURN_INTRO:
+			ball.hold(bowler.hand_world + Vector3(0, -0.05, 0)))
 	camera = Camera3D.new()
 	camera.fov = 56.0
 	camera.near = 0.05

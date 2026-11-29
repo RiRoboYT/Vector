@@ -14,6 +14,8 @@ var pants := Color(0.96, 0.96, 0.96):
 		shorts = v
 		trousers = v
 var outfit := ""
+## Base pose when standing (e.g. "Sword_Idle" for fencers).
+var stance_anim := ""
 var gear := ""
 var hand_targets := false
 var hand_r_world := Vector3.ZERO
@@ -71,7 +73,7 @@ func _add_gear() -> void:
 	if gear == "bat":
 		# helmet: team-coloured shell with a peak and a grille
 		var ha := BoneAttachment3D.new()
-		ha.bone_name = "Head"
+		ha.bone_name = bone_name("Head")
 		skeleton.add_child(ha)
 		var shell := MeshInstance3D.new()
 		var sm := SphereMesh.new()
@@ -114,14 +116,14 @@ func _process(delta: float) -> void:
 	if anim == null:
 		return
 	if reaction == "":
-		if crouch > 0.18 and walk_amount < 0.2:
+		if crouch > 0.18 and walk_amount < 0.2 and stance_anim == "":
 			play("Crouch_Idle")
 		elif walk_amount > 0.75:
 			play("Sprint")
 		elif walk_amount > 0.12:
 			play("Jog_Fwd")
 		else:
-			play("Idle")
+			play(stance_anim if stance_anim != "" else "Idle")
 		if anim.current_animation in ["Jog_Fwd", "Sprint"]:
 			anim.speed_scale = clampf(walk_amount * 1.4, 0.6, 1.4)
 		else:

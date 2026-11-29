@@ -8,7 +8,7 @@ var side := 0 # 0 = left end (faces +X), 1 = right end (faces -X)
 var stripe := Color.WHITE
 var name_ := ""
 var pid := ""
-var character: Character
+var character: ToonRig
 var sword: Node3D
 var blade_dir := Vector3(0.25, 0.25, 1.0).normalized() # local frame
 var lunge := 0.0 # 0..1 extension of the lunge
@@ -20,10 +20,13 @@ func setup(p_side: int, p_stripe: Color, p_name: String, seed := -1) -> void:
 	side = p_side
 	stripe = p_stripe
 	name_ = p_name
-	character = Character.new()
-	character.shirt = Color(0.97, 0.97, 0.98)
+	character = ToonRig.new()
+	character.shirt = Color(0.97, 0.97, 0.98) # fencing whites
 	character.pants = Color(0.97, 0.97, 0.98)
-	character.outfit = "tennis" # white socks + trainers; shorts read as breeches with the long socks
+	character.sleeves = Color(0.97, 0.97, 0.98)
+	character.socks = Color(0.98, 0.98, 0.99)
+	character.shoes = Color(0.9, 0.9, 0.92)
+	character.stance_anim = "Sword_Idle"
 	character.look_seed = seed
 	character.hand_targets = true
 	add_child(character)
@@ -33,47 +36,52 @@ func setup(p_side: int, p_stripe: Color, p_name: String, seed := -1) -> void:
 
 
 func _ready() -> void:
-	# mask: dark wire mesh over the face, white bib, coloured stripe on the jacket
-	var head := character.head_node()
+	# see-through wire mask with a white bib, team stripe and glove
 	var mask := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.235
-	sm.height = 0.47
-	sm.is_hemisphere = false
+	sm.radius = 0.21
+	sm.height = 0.42
 	mask.mesh = sm
-	mask.scale = Vector3(1.0, 1.12, 1.05)
+	mask.scale = Vector3(0.95, 1.12, 1.02)
 	mask.material_override = CricketField._shader_mat("""
 shader_type spatial;
 render_mode cull_disabled, blend_mix, depth_draw_always;
 void fragment() {
-	vec2 g = abs(fract(UV * vec2(90.0, 45.0)) - 0.5);
-	float wire = 1.0 - smoothstep(0.22, 0.4, min(g.x, g.y));
-	ALBEDO = vec3(0.12, 0.13, 0.16);
+	vec2 g = abs(fract(UV * vec2(110.0, 55.0)) - 0.5);
+	float wire = 1.0 - smoothstep(0.24, 0.42, min(g.x, g.y));
+	ALBEDO = vec3(0.1, 0.11, 0.14);
 	METALLIC = 0.6;
 	ROUGHNESS = 0.4;
-	ALPHA = 0.35 + wire * 0.45;
+	ALPHA = 0.12 + wire * 0.55;
 }
 """)
-	mask.position = Vector3(0, 0.0, -0.01)
-	head.add_child(mask)
+	mask.position = Vector3(0, 0.17, 0.0)
+	character.attach("Head", mask)
 	var bib := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
-	bm.top_radius = 0.17
-	bm.bottom_radius = 0.2
-	bm.height = 0.12
+	bm.top_radius = 0.16
+	bm.bottom_radius = 0.19
+	bm.height = 0.1
 	bib.mesh = bm
-	bib.material_override = Character.material(Color(0.98, 0.98, 1.0))
-	bib.position = Vector3(0, -0.21, -0.03)
-	head.add_child(bib)
+	bib.material_override = Toon._mat(Color(0.98, 0.98, 1.0), 0.7)
+	bib.position = Vector3(0, -0.02, 0.0)
+	character.attach("Head", bib)
 	var band := MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.205
-	tm.outer_radius = 0.23
+	tm.inner_radius = 0.125
+	tm.outer_radius = 0.142
 	band.mesh = tm
-	band.material_override = Character.material(stripe)
-	band.scale = Vector3(1.08, 3.0, 0.84)
-	band.position = Vector3(0, 1.0, 0)
-	character.add_child(band)
+	band.material_override = Toon._mat(stripe, 0.5)
+	band.scale = Vector3(1.0, 1.6, 0.85)
+	character.attach("spine_02", band)
+	var glove := MeshInstance3D.new()
+	var gm := SphereMesh.new()
+	gm.radius = 0.068
+	gm.height = 0.136
+	glove.mesh = gm
+	glove.material_override = Toon._mat(stripe, 0.6)
+	glove.position = Vector3(0, 0.03, 0)
+	character.attach("hand_r", glove)
 	rotation.y = -PI * 0.5 if side == 0 else PI * 0.5
 
 
@@ -159,16 +167,23 @@ func _process(delta: float) -> void:
 	c.slide = lunge * 0.7
 	# sword hand in front of the chest, pushed out along the blade on a lunge
 	var d := blade_dir.normalized()
-	var hand_local := Vector3(0.22, 1.12 - c.crouch, 0.32) + Vector3(d.x * 0.12, d.y * 0.18, 0.0) + Vector3(0, 0, 0.32) * lunge
+	var hand_local := Vector3(0.2, 0.9 - c.crouch, 0.3) + Vector3(d.x * 0.12, d.y * 0.18, 0.0) + Vector3(0, 0, 0.32) * lunge
 	var hand := global_position + to_world(hand_local)
 	c.hand_r_world = hand
 	# back arm raised behind in the classic guard
-	c.hand_l_world = global_position + to_world(Vector3(-0.32, 1.55 - c.crouch - lunge * 0.3, -0.25 - lunge * 0.25))
+	c.hand_l_world = global_position + to_world(Vector3(-0.32, 1.4 - c.crouch - lunge * 0.3, -0.25 - lunge * 0.25))
 	var z := -to_world(d)
 	var x := Vector3.UP.cross(z)
 	if x.length() < 0.01:
 		x = right()
 	x = x.normalized()
 	sword.global_transform = Transform3D(Basis(x, z.cross(x), z), c.right_hand() if c.is_inside_tree() else hand)
+	if not c.posed.is_connected(_grip):
+		c.posed.connect(_grip)
 	if stun > 0.0:
 		c.head_turn = sin(stun * 20.0) * 0.1
+
+
+## Snap the épée into the hand once the IK has posed the arm this frame.
+func _grip() -> void:
+	sword.global_position = character.right_hand()

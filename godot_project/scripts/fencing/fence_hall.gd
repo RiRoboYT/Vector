@@ -17,7 +17,12 @@ var _lamp_t := [0.0, 0.0]
 
 func _ready() -> void:
 	var key := Look.setup(self, "arena", 25.0)
-	key.light_energy = 0.8
+	key.light_energy = 0.3 # dramatic: the hall is dark, the piste is spotlit
+	for we in find_children("*", "WorldEnvironment", false, false):
+		var env: Environment = we.environment
+		env.ambient_light_energy = 0.22
+		env.background_color = Color(0.02, 0.025, 0.05)
+		env.glow_intensity = 0.55
 	key.rotation = Vector3(deg_to_rad(-70), deg_to_rad(-30), 0)
 	_floor()
 	_piste()
@@ -137,17 +142,64 @@ func set_scoreboard(text: String) -> void:
 	scoreboard.text = text
 
 
+const BEAM_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+void fragment() {
+	// soft light shaft: brightest at the lamp, fading down and at the edges
+	float edge = pow(max(dot(NORMAL, VIEW), 0.0), 1.6);
+	float fade = smoothstep(0.0, 1.0, UV.y) * 0.75 + 0.25;
+	ALBEDO = vec3(1.0, 0.95, 0.85) * edge * (1.0 - UV.y * 0.6) * 0.025;
+}
+"""
+
+
 func _lights() -> void:
 	for xs: float in [-1.0, 0.0, 1.0]:
 		var sp := SpotLight3D.new()
-		sp.light_energy = 3.0
-		sp.spot_range = 14.0
-		sp.spot_angle = 30.0
-		sp.light_color = Color(1.0, 0.97, 0.92)
+		sp.light_energy = 9.0
+		sp.spot_range = 16.0
+		sp.spot_angle = 17.0
+		sp.spot_angle_attenuation = 0.6
+		sp.light_color = Color(1.0, 0.96, 0.88)
 		sp.shadow_enabled = xs == 0.0 and Look.get_quality() >= Look.MEDIUM
-		sp.position = Vector3(xs * 4.5, 8.5, 1.5)
+		sp.position = Vector3(xs * 4.2, 9.5, 0.0)
 		add_child(sp)
-		sp.look_at(Vector3(xs * 4.5, 0, 0), Vector3.UP)
+		sp.look_at(Vector3(xs * 4.2, 0, 0.01), Vector3.UP)
+		# visible beam + lamp housing
+		var beam := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.25
+		cm.bottom_radius = 1.9
+		cm.height = 9.3
+		cm.cap_top = false
+		cm.cap_bottom = false
+		beam.mesh = cm
+		beam.material_override = CricketField._shader_mat(BEAM_SHADER)
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.position = Vector3(xs * 4.2, 9.5 - 4.65, 0)
+		add_child(beam)
+		var lamp := MeshInstance3D.new()
+		var lm := CylinderMesh.new()
+		lm.top_radius = 0.3
+		lm.bottom_radius = 0.38
+		lm.height = 0.35
+		lamp.mesh = lm
+		var lmat := Character.material(Color(1, 0.97, 0.9), 0.4).duplicate()
+		lmat.emission_enabled = true
+		lmat.emission = Color(1, 0.95, 0.85)
+		lmat.emission_energy_multiplier = 3.0
+		lamp.material_override = lmat
+		lamp.position = Vector3(xs * 4.2, 9.6, 0)
+		add_child(lamp)
+	# glowing edge strips along the stage
+	for zs: float in [-1.0, 1.0]:
+		var strip := _box(Vector3(HALF_LEN * 2.0 + 4.0, 0.03, 0.05), Vector3(0, 0.125, zs * (HALF_W + 1.1)), Color("31b8e8"), 0.3)
+		var sm: StandardMaterial3D = strip.material_override.duplicate()
+		sm.emission_enabled = true
+		sm.emission = Color("31b8e8")
+		sm.emission_energy_multiplier = 2.5
+		strip.material_override = sm
 
 
 func _stands() -> void:
