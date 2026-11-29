@@ -120,7 +120,7 @@ func play_best(then: Callable) -> void:
 			t.anim.active = false
 			t._ik.active = false
 	for n in _nodes:
-		if n is RigidBody3D:
+		if is_instance_valid(n) and n is RigidBody3D:
 			(n as RigidBody3D).freeze = true
 	_show_banner()
 
