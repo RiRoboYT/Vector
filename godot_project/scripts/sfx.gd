@@ -32,6 +32,8 @@ const TRACKS := {
 	"cheer": "res://assets/audio/cheer.ogg",
 	"applause": "res://assets/audio/applause.ogg",
 	"groan": "res://assets/audio/groan.ogg",
+	"race": "res://assets/audio/race_theme.ogg",
+	"engine": "res://assets/audio/engine.ogg",
 }
 
 var _music: Array[AudioStreamPlayer] = [] # two, for crossfades
@@ -129,14 +131,41 @@ func _process(d: float) -> void:
 func _stream(name: String) -> AudioStream:
 	if not _streams.has(name):
 		var st: AudioStream = load(TRACKS[name]) if ResourceLoader.exists(TRACKS[name]) else null
-		if st is AudioStreamOggVorbis and name in ["menu", "alley", "stadium", "park"]:
+		if st is AudioStreamOggVorbis and name in ["menu", "alley", "stadium", "park", "race", "engine"]:
 			st = st.duplicate()
 			(st as AudioStreamOggVorbis).loop = true
 		_streams[name] = st
 	return _streams[name]
 
 
-## Background music: "menu", "alley" or "" (fade out). Crossfades.
+## One-shot sound effect from assets/audio/sfx_<name>.ogg on the Effects bus.
+static func play(name: String, vol := 1.0, pitch := 1.0) -> void:
+	if _inst == null:
+		return
+	var key := "sfx_" + name
+	if not _inst._streams.has(key):
+		var path := "res://assets/audio/%s.ogg" % key
+		_inst._streams[key] = load(path) if ResourceLoader.exists(path) else null
+	var st: AudioStream = _inst._streams[key]
+	if st:
+		_inst._play(st, vol, pitch)
+
+
+## A looping player (e.g. an engine) the caller controls and frees.
+static func loop_player(name: String, vol := 1.0) -> AudioStreamPlayer:
+	if _inst == null:
+		return null
+	var p := AudioStreamPlayer.new()
+	p.bus = "Effects"
+	p.stream = _inst._stream(name)
+	p.volume_db = linear_to_db(vol)
+	_inst.add_child(p)
+	if p.stream:
+		p.play()
+	return p
+
+
+## Background music: "menu", "alley", "race" or "" (fade out). Crossfades.
 static func music(name: String) -> void:
 	if _inst == null or name == _inst._music_name:
 		return

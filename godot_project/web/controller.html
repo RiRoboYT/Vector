@@ -115,6 +115,21 @@
   .plist .slot b { flex: 1; font-size: 18px; }
   #pauseBtn { display: none; }
   #pauseBtn.show { display: inline-flex; }
+  /* kart mode: phone held flat and sideways, two equal buttons */
+  #kart { position: fixed; z-index: 4; background: var(--bg); display: none; }
+  body.kart #kart { display: flex; }
+  body.kart #rotate { display: none !important; }
+  #kart.rot { width: 100vh; height: 100vw; left: 100vw; top: 0; transform-origin: 0 0; transform: rotate(90deg); }
+  #kart.flat { inset: 0; }
+  #kart { flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box;
+    background-image: repeating-linear-gradient(#ececec 0 3px, #e3e3e3 3px 4px); }
+  #kart .ktop { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; color: var(--sub); font-size: 15px; }
+  #kart .kbtns { flex: 1; display: flex; gap: 14px; }
+  #kart .kbtns .pad-btn { flex: 1; border-radius: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  #kart .kbtns b { font-size: 84px; line-height: 1; }
+  #kart .kbtns span { font-size: 17px; font-weight: 800; opacity: .85; }
+  #kA { color: var(--blue-dark); }
+  #kB { color: #fff; background: linear-gradient(#4cc6ef, #1a98c9); border-color: #1584b0; box-shadow: 0 7px 0 #116f94; }
   #rotate { position: fixed; inset: 0; background: var(--bg); display: none; align-items: center; justify-content: center;
     text-align: center; padding: 30px; font-size: 22px; font-weight: 800; z-index: 10; }
   @media (orientation: landscape) and (max-height: 500px) { #rotate { display: flex; } }
@@ -139,6 +154,14 @@
   </div>
   <div class="a-row"><button id="btnA" class="pad-btn">A</button></div>
   <button id="btnB" class="pad-btn"><b>B</b><span>Hold to swing</span></button>
+
+  <section id="kart" class="rot">
+    <div class="ktop"><span>Hold flat · dip RIGHT hand = right, LEFT hand = left</span><button id="kCenter" class="chip">Center</button></div>
+    <div class="kbtns">
+      <button id="kA" class="pad-btn"><b>A</b><span>Power-up</span></button>
+      <button id="kB" class="pad-btn"><b>B</b><span>Hold to drift</span></button>
+    </div>
+  </section>
 
   <div id="wait" class="hidden"><div id="waitText">Waiting…</div></div>
 
@@ -285,8 +308,12 @@
         $("wait").classList.toggle("hidden", myTurn);
         if (!myTurn) releaseAll();
       } else if (m.type === "layout") {
-        $("btnU").classList.toggle("hidden", !m.dpad);
-        $("btnD").classList.toggle("hidden", !m.dpad);
+        if (m.mode === "kart") { document.body.classList.add("kart"); kartLayout(); }
+        else if (m.mode === "pad") { document.body.classList.remove("kart"); }
+        if (m.dpad !== undefined) {
+          $("btnU").classList.toggle("hidden", !m.dpad);
+          $("btnD").classList.toggle("hidden", !m.dpad);
+        }
       } else if (m.type === "vibrate") {
         haptic("", m.ms || 100);
       } else if (m.type === "haptic") {
@@ -566,6 +593,33 @@
     el.addEventListener("contextmenu", (e) => e.preventDefault());
   }
   $("centerBtn").addEventListener("click", () => send({ type: "calibrate" }, true));
+  $("kCenter").addEventListener("click", () => { send({ type: "calibrate" }, true); haptic("double"); });
+  for (const [id, elId] of [["A", "kA"], ["B", "kB"]]) {
+    const el = $(elId);
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); press(id, el, true); });
+    const up = (e) => { e.preventDefault(); press(id, el, false); };
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", up);
+  }
+  // Kart: the layout reads with the phone's top in the LEFT hand. In a
+  // portrait viewport we rotate it ourselves; if the browser has turned to
+  // landscape we use its angle. Tell the game which way "right" is.
+  function kartLayout() {
+    if (!document.body.classList.contains("kart")) return;
+    const k = $("kart");
+    const portrait = window.innerHeight >= window.innerWidth;
+    k.className = portrait ? "rot" : "flat";
+    let axis = -1; // phone top held in the left hand
+    if (!portrait) {
+      const ang = (screen.orientation && typeof screen.orientation.angle === "number") ? screen.orientation.angle
+        : (typeof window.orientation === "number" ? window.orientation : 90);
+      axis = (ang === 270 || ang === -90) ? 1 : -1;
+    }
+    send({ type: "kartaxis", axis }, true);
+  }
+  window.addEventListener("resize", kartLayout);
+  window.addEventListener("orientationchange", () => setTimeout(kartLayout, 300));
   $("enableBtn").addEventListener("click", enable);
 
   connect();

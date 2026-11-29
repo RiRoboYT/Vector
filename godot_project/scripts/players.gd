@@ -140,6 +140,9 @@ func handle(cid: int, msg: Dictionary) -> bool:
 		"calibrate":
 			if ph.motion.has_data:
 				ph.motion.calibrate()
+			ph.set_meta("center_request", true) # kart steering: re-centre too
+		"kartaxis":
+			ph.set_meta("kart_axis", clampf(float(msg.get("axis", -1)), -1.0, 1.0))
 		_:
 			return false
 	return true

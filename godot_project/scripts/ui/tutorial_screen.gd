@@ -42,6 +42,13 @@ const FENCING := [
 	["Beat the lunge", "A lunge can't be guarded – swing just before\nit lands to beat it away. Don't step off the\nend of the piste: that's a touch against you.", "guard"],
 ]
 
+const KART := [
+	["Hold it flat, sideways", "Hold your phone in both hands, screen facing\nthe ceiling, like a little steering bar.\nYour kart drives itself.", "kartflat"],
+	["Dip a hand to steer", "Dip your RIGHT hand down to turn right,\nyour LEFT hand to turn left.\nCenter straightens it if it drifts.", "kartsteer"],
+	["Drift with B", "Hold B while turning to drift. Keep drifting until\nthe sparks turn blue, then orange, and let go\nfor a turbo boost!", "B"],
+	["Power-ups with A", "Drive through the glowing crates for a power-up,\nthen tap A to use it: rocket, shield, turbo,\nslippery soap, giant pie or the honk shockwave.", "A"],
+]
+
 var pages: Array = BOWLING
 var title := "How to bowl"
 var finish_text := "Let's bowl!"
@@ -82,6 +89,15 @@ func _draw() -> void:
 	var hl: String = p[2]
 	var orange := Color("ffb020")
 	match hl:
+		"kartflat", "kartsteer":
+			var tilt := sin(_t * 2.2) * 0.32 if hl == "kartsteer" else 0.0
+			draw_set_transform(pc, PI * 0.5 + tilt, Vector2(1, 0.55))
+			draw_phone(Vector2.ZERO, 330, "")
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			if hl == "kartsteer":
+				var side := "RIGHT" if tilt > 0.0 else "LEFT"
+				var f2 := UI.bold()
+				draw_string(f2, pc + Vector2(-80, 170), "turn " + side.to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, orange)
 		"twist":
 			draw_set_transform(pc, sin(_t * 3.0) * 0.35, Vector2.ONE)
 			draw_phone(Vector2.ZERO, 330, "B")

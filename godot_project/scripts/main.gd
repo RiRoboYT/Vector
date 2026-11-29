@@ -126,6 +126,17 @@ func _ready() -> void:
 		"cricket":
 			roster.lobby_open = false
 			go_cricket()
+		"kart":
+			roster.lobby_open = false
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--test-players="):
+					for n in arg.get_slice("=", 1).split(","):
+						var tp := Players.Player.new()
+						tp.pid = "keyboard" if roster.players.is_empty() else "test_" + n
+						tp.name = n
+						tp.color = Players.COLORS[roster.players.size() % Players.COLORS.size()]
+						roster.players.append(tp)
+			go_kart()
 		"fencing":
 			roster.lobby_open = false
 			for arg in OS.get_cmdline_user_args():
@@ -256,6 +267,11 @@ func go_lobby(sport := "bowling") -> void:
 			roster.ensure_keyboard_player()
 			roster.refresh()
 			go_tt_options()
+		elif sport == "kart":
+			roster.lobby_open = false
+			roster.ensure_keyboard_player()
+			roster.refresh()
+			go_kart_options()
 		else:
 			_start_from_lobby())
 	_switch(s)
@@ -410,6 +426,53 @@ func go_tt(pts := 11, bo := 1, difficulty := 1) -> void:
 	g.finished.connect(func(a):
 		if a == "again":
 			ready_then("Table Tennis", func(): go_tt(pts, bo, difficulty))
+		else:
+			go_sports())
+	g.phone_message.connect(_route_game_message)
+	_switch(g)
+
+
+var _kart_tutorial_seen := false
+
+
+func go_kart_options() -> void:
+	var s := KartOptions.new()
+	s.roster = roster
+	s.done.connect(func(a):
+		if a == "back":
+			go_lobby("kart")
+			return
+		var lp: int = s.laps
+		var d: int = s.difficulty
+		var start := func(): ready_then("Kart", func(): go_kart(lp, d))
+		if _kart_tutorial_seen or Prefs.get_value("tutorial_hidden", "kart", false):
+			start.call()
+		else:
+			var t := TutorialScreen.new()
+			t.pages = TutorialScreen.KART
+			t.title = "How to race"
+			t.finish_text = "Let's race!"
+			t.done.connect(func(x):
+				_kart_tutorial_seen = true
+				if x == "never":
+					Prefs.set_value("tutorial_hidden", "kart", true)
+				start.call())
+			_switch(t))
+	_switch(s)
+
+
+func go_kart(laps := 3, difficulty := 1) -> void:
+	_again = func(): ready_then("Kart", func(): go_kart(laps, difficulty))
+	var g := KartGame.new()
+	g.roster = roster
+	g.laps = laps
+	g.difficulty = difficulty
+	for arg in OS.get_cmdline_user_args(): # test helpers
+		if arg.begins_with("--laps="):
+			g.laps = int(arg.get_slice("=", 1))
+	g.finished.connect(func(a):
+		if a == "again":
+			ready_then("Kart", func(): go_kart(laps, difficulty))
 		else:
 			go_sports())
 	g.phone_message.connect(_route_game_message)
@@ -738,6 +801,9 @@ func _update_audio(node: Node) -> void:
 	elif node is FenceGame:
 		Sfx.music("")
 		Sfx.ambience("stadium", 0.7)
+	elif node is KartGame:
+		Sfx.music("race")
+		Sfx.ambience("")
 
 
 ## Live 3D island behind the menus; removed while a game is running.
@@ -791,6 +857,8 @@ func _process(delta: float) -> void:
 		Pad.pointer_visible = (_screen as FenceGame).phase == FenceGame.Phase.OVER
 	elif _screen is TTGame:
 		Pad.pointer_visible = (_screen as TTGame).phase == TTGame.Phase.OVER
+	elif _screen is KartGame:
+		Pad.pointer_visible = (_screen as KartGame).phase == KartGame.Phase.OVER and (_screen as KartGame).hud.results
 	if _game_running():
 		var rp = _screen.get("replay")
 		if rp != null and rp.playing:

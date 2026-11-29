@@ -559,6 +559,157 @@ def park_ambience():
     return normalise(loopify(out), 0.5)
 
 
+# ------------------------------------------------------------ kart race
+
+def saw(f, t):
+    return 2.0 * ((f * t) % 1.0) - 1.0
+
+
+def supersaw(m, dur, vel=1.0, detune=0.12):
+    f = midi_hz(m)
+    n = int((dur + 0.15) * SR)
+    t = np.arange(n) / SR
+    sig = sum(saw(f * 2 ** (d / 12.0), t + rng.uniform(0, 1)) for d in (-detune, 0, detune)) / 3.0
+    e = env_adsr(n, 0.008, 0.2, 0.7, 0.12)
+    return spectral_filter(sig * e, lambda fr: 1 / (1 + (fr / 3200.0) ** 2)) * vel
+
+
+def pluck(m, dur, vel=1.0):
+    f = midi_hz(m)
+    n = int((dur + 0.2) * SR)
+    t = np.arange(n) / SR
+    sig = saw(f, t) * 0.6 + np.sign(np.sin(2 * np.pi * f * t)) * 0.3
+    cut = 600 + 5000 * np.exp(-t * 18)
+    out = np.zeros(n)
+    # cheap time-varying low-pass: one-pole with a moving coefficient
+    y = 0.0
+    a_ = np.exp(-2 * np.pi * cut / SR)
+    for i in range(n):
+        y = (1 - a_[i]) * sig[i] + a_[i] * y
+        out[i] = y
+    return out * np.exp(-t * 5) * vel
+
+
+def race_theme():
+    bpm = 126.0
+    beat = 60.0 / bpm
+    prog = ["Am", "F", "C", "G"]  # driving minor-key synth pop
+    tones = {"Am": [57, 60, 64], "F": [53, 57, 60], "C": [48, 52, 55], "G": [55, 59, 62]}
+    bars = 32
+    L = int(bars * 4 * beat * SR)
+    mus = np.zeros((L, 2))
+    at = lambda b: int(b * beat * SR)
+    arp_cache = {}
+    for bar in range(bars):
+        ch = prog[(bar // 2) % 4]
+        b0 = bar * 4
+        root = tones[ch][0] - 24
+        # octave-pumping bass in eighths
+        for e in range(8):
+            m = root + (12 if e % 2 else 0)
+            place(mus, bass(m, 0.45 * beat, 0.9), at(b0 + e * 0.5), gain=0.075)
+        # pad chords
+        if bar % 2 == 0:
+            for k, m in enumerate(tones[ch]):
+                place(mus, supersaw(m + 12, 8 * beat - 0.1, 0.55), at(b0) + k * 50, pan=(-0.4, 0.0, 0.4)[k], gain=0.24)
+        # sixteenth arpeggio
+        if bar >= 4:
+            for e in range(16):
+                m = tones[ch][e % 3] + 24 + (12 if e % 8 >= 6 else 0)
+                key = (m, round(0.24 * beat, 3))
+                if key not in arp_cache:
+                    arp_cache[key] = pluck(m, 0.24 * beat, 0.8)
+                place(mus, arp_cache[key], at(b0 + e * 0.25), pan=0.35 if e % 2 else -0.35, gain=0.3)
+        # drums: four on the floor, claps on 2 and 4, open hats on the offbeat
+        for k in range(4):
+            place(mus, kick(1.0), at(b0 + k), gain=0.12)
+            place(mus, hat(0.7, open_=True), at(b0 + k + 0.5), pan=-0.25, gain=0.16)
+        for k in (1, 3):
+            place(mus, snare(0.9), at(b0 + k), pan=0.1, gain=0.26)
+            place(mus, clap(25) * 0.6, at(b0 + k), pan=0.25, gain=0.5)
+        # lead hook in the second half
+        if 16 <= bar < 32 and bar % 4 in (0, 2):
+            hook = [(0, 0.5, 76), (0.5, 0.5, 79), (1, 1, 81), (2.5, 0.5, 79), (3, 1, 76)] if bar % 8 < 4 else [(0, 0.5, 76), (0.5, 0.5, 74), (1, 1.5, 72), (3, 1, 74)]
+            for bt, d, m in hook:
+                place(mus, supersaw(m, d * beat, 0.8, 0.08), at(b0 + bt), pan=-0.1, gain=0.34)
+    out = reverb(mus, secs=1.4, wet=0.22, circular=True)
+    return normalise(soft_clip(out * 1.1, 1.3), 0.85)
+
+
+def engine_loop():
+    # a small 2-stroke kart engine at idle-ish revs; the game pitches it up with speed
+    secs = 2.0
+    n = int(secs * SR)
+    t = np.arange(n) / SR
+    f = 62.5  # cycles fit the loop exactly
+    pulses = np.zeros(n)
+    period = int(SR / f)
+    for i in range(0, n, period):
+        k = np.arange(min(period, n - i))
+        pulses[i:i + len(k)] += np.exp(-k / (SR * 0.0035)) * (1 + 0.15 * rng.standard_normal())
+    body = spectral_filter(pulses - pulses.mean(), bandpass(70, 2200))
+    rasp = spectral_filter(rng.standard_normal(n), bandpass(900, 4000)) * 0.12 * (0.6 + 0.4 * np.sin(2 * np.pi * f * t))
+    sig = soft_clip(body * 4 + rasp, 1.6)
+    sig = sig / np.max(np.abs(sig)) * 0.7
+    return np.stack([sig, sig], 1)
+
+
+def tone_burst(f0, f1, secs, wave="sine", vol=0.6, decay=6.0):
+    n = int(secs * SR)
+    t = np.arange(n) / SR
+    f = np.linspace(f0, f1, n)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    w = np.sin(ph) if wave == "sine" else np.sign(np.sin(ph)) * 0.5 + np.sin(ph) * 0.5
+    e = np.minimum(1, t / 0.005) * np.exp(-t * decay)
+    sig = w * e * vol
+    return np.stack([sig, sig], 1)
+
+
+def noise_burst(secs, lo, hi, decay, vol=0.7, sweep=None):
+    n = int(secs * SR)
+    t = np.arange(n) / SR
+    x = spectral_filter(rng.standard_normal(n), bandpass(lo, hi))
+    e = np.minimum(1, t / 0.01) * np.exp(-t * decay)
+    if sweep is not None:
+        e *= sweep(t / secs)
+    sig = x / (np.max(np.abs(x)) + 1e-9) * e * vol
+    return np.stack([sig, sig * 0.95], 1)
+
+
+def mix(*xs):
+    n = max(len(x) for x in xs)
+    out = np.zeros((n, 2))
+    for x in xs:
+        out[: len(x)] += x
+    return out
+
+
+def sfx_set():
+    out = {}
+    out["beep"] = tone_burst(880, 880, 0.35, "square", 0.5, 7)
+    out["go"] = tone_burst(1320, 1320, 0.8, "square", 0.5, 3.5)
+    out["boost"] = noise_burst(1.0, 400, 6000, 3.0, 0.6, lambda u: np.sin(np.pi * np.clip(u * 1.3, 0, 1)))
+    chime = np.zeros((int(0.5 * SR), 2))
+    for i, f in enumerate([988, 1319, 1568, 1976]):
+        tb = tone_burst(f, f, 0.25, "sine", 0.35, 10)
+        o = int(i * 0.06 * SR)
+        chime[o:o + len(tb)] += tb[: len(chime) - o]
+    out["pickup"] = chime
+    out["rocket"] = mix(noise_burst(0.9, 300, 3000, 2.5, 0.7, lambda u: 1 - u * 0.6), tone_burst(300, 900, 0.9, "sine", 0.15, 2))
+    b = noise_burst(1.6, 40, 1800, 3.5, 0.9)
+    out["boom"] = soft_clip(mix(b, tone_burst(90, 35, 1.6, "sine", 0.8, 3)), 1.5)
+    out["splat"] = mix(noise_burst(0.45, 150, 2500, 9, 0.8), tone_burst(220, 90, 0.3, "sine", 0.3, 12))
+    h1 = tone_burst(370, 370, 0.9, "square", 0.4, 0.8)
+    h2 = tone_burst(466, 466, 0.9, "square", 0.4, 0.8)
+    out["honk"] = spectral_filter_stereo(h1 + h2, bandpass(250, 2400))
+    out["soap"] = mix(noise_burst(0.7, 1500, 7000, 4, 0.5, lambda u: 0.5 + 0.5 * np.sin(u * 40)), tone_burst(600, 1500, 0.4, "sine", 0.15, 6))
+    return out
+
+
+def spectral_filter_stereo(x, shape):
+    return np.stack([spectral_filter(x[:, 0], shape), spectral_filter(x[:, 1], shape)], 1)
+
+
 def main():
     dest = sys.argv[1] if len(sys.argv) > 1 else "godot_project/assets/audio"
     os.makedirs(dest, exist_ok=True)
@@ -567,10 +718,15 @@ def main():
         "menu_theme": menu_theme, "alley_groove": alley_groove, "crowd_murmur": crowd_murmur,
         "cheer": cheer, "applause": applause_one, "groan": groan, "park_ambience": park_ambience,
     }
+    jobs["race_theme"] = race_theme
+    jobs["engine"] = engine_loop
     for name, fn in jobs.items():
         if only and name not in only:
             continue
-        write_ogg(os.path.join(dest, name + ".ogg"), fn(), quality=5 if name in ("menu_theme", "alley_groove") else 3)
+        write_ogg(os.path.join(dest, name + ".ogg"), fn(), quality=5 if name in ("menu_theme", "alley_groove", "race_theme") else 3)
+    if not only or "sfx" in only:
+        for name, x in sfx_set().items():
+            write_ogg(os.path.join(dest, "sfx_" + name + ".ogg"), normalise(x, 0.8), quality=3)
 
 
 if __name__ == "__main__":

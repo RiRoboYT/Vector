@@ -33,6 +33,27 @@ A motion-controlled sports game for Windows: your phone (iPhone or Android) is t
   - An animated title.
   - A loading card with a tip before each match.
 
+## Kart racing
+
+*Neon City Grand Prix*: 8 karts (everyone with a phone, up to 4 on split
+screen, plus computer drivers) race 2, 3 or 5 laps of a night-time street
+circuit with a neon tunnel, an elevated highway, S-bends and boost pads.
+
+- **Controls:** hold the phone flat in both hands, screen facing the ceiling
+  (sideways, the phone's top in your left hand). Dip your **right** hand to
+  turn right, your **left** hand to turn left. The kart accelerates by
+  itself. **B** (right thumb) = hold to drift; keep drifting until the
+  sparks turn blue, then orange, and let go for a mini-turbo. **A** (left
+  thumb) = use the power-up. *Center* re-zeroes the steering.
+  Keyboard: arrows steer, Space drifts, Z uses the power-up.
+- **Power-ups** from the glowing crates: homing rocket, shield bubble, turbo,
+  slippery soap (drop it behind you), giant pie (splats the screen of whoever
+  it hits) and the honk shockwave.
+- **Looks:** go-karts modelled in Blender (`tools/blender/build_kart.py`),
+  drivers in helmets, buildings from Quaternius' *Downtown City MegaKit*
+  (CC0, packed by `tools/blender/build_city_kit.py`), wet asphalt, neon,
+  lit windows; its own synth race music and engine sounds.
+
 ## Fencing
 
 A 1v1 duel on a 14 m metal piste. The camera sits behind your fencer; with two players the screen splits. Your phone is the épée: the blade copies the phone.

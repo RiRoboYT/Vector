@@ -95,6 +95,7 @@ uniform vec3 cloud_shade : source_color = vec3(0.78, 0.84, 0.93);
 uniform float cloud_cover = 0.5;
 uniform vec2 cloud_offset = vec2(0.0);
 uniform float sun_glow = 1.0;
+uniform float stars = 0.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -118,6 +119,13 @@ void sky() {
 	if (LIGHT0_ENABLED) {
 		float s = max(dot(d, LIGHT0_DIRECTION), 0.0);
 		col += LIGHT0_COLOR * (pow(s, 900.0) * 6.0 + pow(s, 12.0) * 0.18 * sun_glow);
+	}
+	// night: stars and a city glow on the horizon
+	if (stars > 0.0 && h > 0.0) {
+		vec2 sp = d.xz / (h + 0.25) * 140.0;
+		float st = step(0.9965, hash(floor(sp))) * smoothstep(0.05, 0.3, h);
+		col += vec3(0.85, 0.9, 1.0) * st * stars * (0.5 + 0.5 * hash(floor(sp) + 7.0));
+		col += vec3(0.35, 0.12, 0.45) * exp(-h * 9.0) * 0.25 * stars;
 	}
 	// soft cartoon clouds on a dome
 	if (h > 0.0) {
@@ -146,6 +154,9 @@ const PRESETS := {
 	"arena": {"top": Color(0.07, 0.09, 0.16), "horizon": Color(0.07, 0.09, 0.16), "ground": Color(0.1, 0.1, 0.14),
 		"sun": Color(1.0, 0.97, 0.92), "sun_energy": 1.1, "sun_rot": Vector3(-72, 18, 0),
 		"ambient": 0.55, "sat": 1.15, "contrast": 1.08, "bright": 1.0, "clouds": 0.0, "fog": Color(0.1, 0.12, 0.2)},
+	"night": {"top": Color(0.03, 0.05, 0.14), "horizon": Color(0.32, 0.18, 0.42), "ground": Color(0.06, 0.06, 0.1),
+		"sun": Color(0.7, 0.78, 1.0), "sun_energy": 0.95, "sun_rot": Vector3(-42, 30, 0),
+		"ambient": 1.25, "sat": 1.15, "contrast": 1.12, "bright": 1.0, "clouds": 0.0, "fog": Color(0.09, 0.05, 0.16)},
 	"menu": {"top": Color(0.4, 0.66, 0.96), "horizon": Color(0.86, 0.94, 1.0), "ground": Color(0.7, 0.84, 0.98),
 		"sun": Color(1.0, 0.97, 0.9), "sun_energy": 1.25, "sun_rot": Vector3(-50, 35, 0),
 		"ambient": 0.6, "sat": 1.2, "contrast": 1.08, "bright": 1.0, "clouds": 0.42, "fog": Color(0.86, 0.92, 1.0)},
@@ -172,6 +183,8 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 		sm.set_shader_parameter("horizon_color", p.horizon)
 		sm.set_shader_parameter("ground_color", p.ground)
 		sm.set_shader_parameter("cloud_cover", p.clouds)
+		sm.set_shader_parameter("stars", 1.0 if preset == "night" else 0.0)
+		sm.set_shader_parameter("sun_glow", 0.0 if preset == "night" else 1.0)
 		var sky := Sky.new()
 		sky.sky_material = sm
 		sky.radiance_size = Sky.RADIANCE_SIZE_128
@@ -201,6 +214,17 @@ static func setup(parent: Node, preset := "day", shadow_distance := 60.0) -> Dir
 	if preset == "menu":
 		env.set_meta("preset", "menu")
 	env.fog_density = 0.0011 if preset != "day" else 0.0005
+	if preset == "night":
+		env.tonemap_exposure = 1.35
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.55, 0.6, 0.85)
+		env.fog_density = 0.0035
+		env.glow_intensity = 0.8
+		env.glow_strength = 1.1
+		env.glow_bloom = 0.08
+		env.glow_hdr_threshold = 0.9
+		env.ssr_enabled = get_quality() == HIGH # wet street reflections
+		env.ssr_max_steps = 48
 	env.fog_aerial_perspective = 0.25
 	env.fog_sky_affect = 0.0
 	env.ssao_radius = 1.2
