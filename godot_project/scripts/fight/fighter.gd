@@ -21,18 +21,18 @@ const ORDER := ["ryo", "darius", "mei", "nia"]
 ## Moves: anim (library animation or "" for IK-built), timing (s), damage,
 ## reach (m from the body), height ("high" / "mid" / "low" / "over"), kind.
 const MOVES := {
-	"jab": {"anim": "Punch_Jab", "speed": 1.5, "start": 0.09, "active": 0.09, "total": 0.34, "dmg": 5, "reach": 1.05, "height": "high", "stun": 0.3, "push": 0.25},
-	"cross": {"anim": "Punch_Cross", "speed": 1.35, "start": 0.13, "active": 0.1, "total": 0.44, "dmg": 8, "reach": 1.1, "height": "high", "stun": 0.36, "push": 0.35},
-	"hook": {"anim": "Melee_Hook", "speed": 1.6, "start": 0.2, "active": 0.12, "total": 0.62, "dmg": 12, "reach": 1.15, "height": "high", "stun": 0.5, "push": 0.9, "heavy": true},
-	"kick": {"anim": "", "ik": "front", "start": 0.15, "active": 0.12, "total": 0.5, "dmg": 9, "reach": 1.35, "height": "mid", "stun": 0.38, "push": 0.5},
-	"round": {"anim": "", "ik": "round", "start": 0.2, "active": 0.14, "total": 0.62, "dmg": 13, "reach": 1.4, "height": "high", "stun": 0.5, "push": 1.0, "heavy": true},
-	"low_punch": {"anim": "Punch_Jab", "speed": 1.5, "start": 0.1, "active": 0.09, "total": 0.36, "dmg": 4, "reach": 1.0, "height": "low", "stun": 0.28, "push": 0.2, "crouch": true},
-	"sweep": {"anim": "", "ik": "sweep", "start": 0.18, "active": 0.14, "total": 0.6, "dmg": 8, "reach": 1.4, "height": "low", "stun": 0.5, "push": 0.4, "crouch": true, "trip": true},
-	"air_kick": {"anim": "", "ik": "air", "start": 0.08, "active": 0.3, "total": 0.45, "dmg": 10, "reach": 1.3, "height": "over", "stun": 0.42, "push": 0.6},
+	"jab": {"anim": "Punch_Jab", "speed": 1.5, "start": 0.09, "active": 0.09, "total": 0.34, "dmg": 5, "reach": 0.88, "height": "high", "stun": 0.3, "push": 0.25},
+	"cross": {"anim": "Punch_Cross", "speed": 1.35, "start": 0.13, "active": 0.1, "total": 0.44, "dmg": 8, "reach": 0.95, "height": "high", "stun": 0.36, "push": 0.35},
+	"hook": {"anim": "Melee_Hook", "speed": 1.6, "start": 0.2, "active": 0.12, "total": 0.62, "dmg": 12, "reach": 0.8, "height": "high", "stun": 0.5, "push": 0.9, "heavy": true},
+	"kick": {"anim": "", "ik": "front", "start": 0.15, "active": 0.12, "total": 0.5, "dmg": 9, "reach": 1.02, "height": "mid", "stun": 0.38, "push": 0.5},
+	"round": {"anim": "", "ik": "round", "start": 0.2, "active": 0.14, "total": 0.62, "dmg": 13, "reach": 1.0, "height": "high", "stun": 0.5, "push": 1.0, "heavy": true},
+	"low_punch": {"anim": "Punch_Jab", "speed": 1.5, "start": 0.1, "active": 0.09, "total": 0.36, "dmg": 4, "reach": 0.85, "height": "low", "stun": 0.28, "push": 0.2, "crouch": true},
+	"sweep": {"anim": "", "ik": "sweep", "start": 0.18, "active": 0.14, "total": 0.6, "dmg": 8, "reach": 1.05, "height": "low", "stun": 0.5, "push": 0.4, "crouch": true, "trip": true},
+	"air_kick": {"anim": "", "ik": "air", "start": 0.08, "active": 0.3, "total": 0.45, "dmg": 10, "reach": 0.98, "height": "over", "stun": 0.42, "push": 0.6},
 	"spirit_blast": {"anim": "Spell_Simple_Shoot", "speed": 1.3, "start": 0.3, "active": 0.05, "total": 0.8, "dmg": 14, "reach": 0.0, "height": "mid", "stun": 0.5, "push": 0.9, "projectile": true, "special": true},
-	"haymaker": {"anim": "Melee_Hook", "speed": 1.15, "start": 0.3, "active": 0.14, "total": 0.85, "dmg": 18, "reach": 1.3, "height": "high", "stun": 0.7, "push": 1.6, "dash": 2.0, "special": true, "knock": true},
-	"whirlwind": {"anim": "", "ik": "spin", "start": 0.18, "active": 0.42, "total": 0.85, "dmg": 8, "hits": 2, "reach": 1.35, "height": "high", "stun": 0.4, "push": 0.6, "dash": 1.4, "special": true},
-	"slide": {"anim": "Slide_Start", "speed": 1.3, "start": 0.16, "active": 0.3, "total": 0.8, "dmg": 12, "reach": 1.2, "height": "low", "stun": 0.6, "push": 0.6, "dash": 2.6, "special": true, "knock": true},
+	"haymaker": {"anim": "Melee_Hook", "speed": 1.15, "start": 0.3, "active": 0.14, "total": 0.85, "dmg": 18, "reach": 1.0, "height": "high", "stun": 0.7, "push": 1.6, "dash": 2.0, "special": true, "knock": true},
+	"whirlwind": {"anim": "", "ik": "spin", "start": 0.18, "active": 0.42, "total": 0.85, "dmg": 8, "hits": 2, "reach": 0.98, "height": "high", "stun": 0.4, "push": 0.6, "dash": 1.4, "special": true},
+	"slide": {"anim": "Slide_Start", "speed": 1.3, "start": 0.16, "active": 0.3, "total": 0.8, "dmg": 12, "reach": 1.05, "height": "low", "stun": 0.6, "push": 0.6, "dash": 2.6, "special": true, "knock": true},
 }
 const SPECIAL := {"ryo": "spirit_blast", "darius": "haymaker", "mei": "whirlwind", "nia": "slide"}
 const MAX_HP := 100.0
@@ -70,16 +70,10 @@ var _buffer := "" # buffered button
 var _buffer_t := 0.0
 var _dash_left := 0.0
 
+var wounds = null # FightGore.Wounds when blood is on
 var model: Node3D
 var skel: Skeleton3D
 var anim: AnimationPlayer
-var _ik_arms: TwoBoneIK3D
-var _ik_leg: TwoBoneIK3D
-var _t_hand_r: Node3D
-var _t_hand_l: Node3D
-var _t_foot: Node3D
-var _arm_w := 0.0
-var _leg_w := 0.0
 var _cur_anim := ""
 
 
@@ -120,45 +114,14 @@ func _ready() -> void:
 	anim = AnimationPlayer.new()
 	model.add_child(anim)
 	anim.add_animation_library(&"", _lib)
+	anim.add_animation_library(&"p", FightPoses.library(skel, id, str(model.get_path_to(skel))))
 	anim.playback_default_blend_time = 0.12
-	_setup_ik()
+	_find_face()
+	# fighters live on render layer 2: floor blood never projects onto them
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		(n as MeshInstance3D).layers = 2
 	_face()
-	play("Sword_Idle", 0.0)
-
-
-func _setup_ik() -> void:
-	_t_hand_r = Node3D.new()
-	_t_hand_l = Node3D.new()
-	_t_foot = Node3D.new()
-	for n in [_t_hand_r, _t_hand_l, _t_foot]:
-		add_child(n)
-		n.top_level = true
-	_ik_arms = TwoBoneIK3D.new()
-	skel.add_child(_ik_arms)
-	_ik_arms.setting_count = 2
-	for i in 2:
-		var s := "r" if i == 0 else "l"
-		_ik_arms.set_root_bone_name(i, "upperarm_" + s)
-		_ik_arms.set_middle_bone_name(i, "lowerarm_" + s)
-		_ik_arms.set_end_bone_name(i, "hand_" + s)
-		_ik_arms.set_target_node(i, _ik_arms.get_path_to(_t_hand_r if i == 0 else _t_hand_l))
-		var pole := Node3D.new()
-		add_child(pole)
-		pole.position = Vector3(0.6 if i == 0 else -0.6, 0.7, -0.3)
-		_ik_arms.set_pole_node(i, _ik_arms.get_path_to(pole))
-	_ik_arms.influence = 0.0
-	_ik_leg = TwoBoneIK3D.new()
-	skel.add_child(_ik_leg)
-	_ik_leg.setting_count = 1
-	_ik_leg.set_root_bone_name(0, "thigh_r")
-	_ik_leg.set_middle_bone_name(0, "calf_r")
-	_ik_leg.set_end_bone_name(0, "foot_r")
-	_ik_leg.set_target_node(0, _ik_leg.get_path_to(_t_foot))
-	var lp := Node3D.new()
-	add_child(lp)
-	lp.position = Vector3(0.3, 0.6, 1.5) # knee points forward
-	_ik_leg.set_pole_node(0, _ik_leg.get_path_to(lp))
-	_ik_leg.influence = 0.0
+	play("p/f_idle", 0.0)
 
 
 func _face() -> void:
@@ -204,14 +167,8 @@ func _start_move(mid: String) -> void:
 	t = 0.0
 	_hits_done = 0
 	_dash_left = float(m.get("dash", 0.0))
-	if m.anim != "":
-		play(m.anim, 0.06, float(m.get("speed", 1.0)))
-	elif m.get("crouch", false):
-		play("Crouch_Idle", 0.08)
-	elif m.ik == "air":
-		pass
-	else:
-		play("Sword_Idle", 0.08)
+	_cur_anim = ""
+	play("p/f_" + mid, 0.05)
 	Sfx.play("whoosh", 0.4, randf_range(0.9, 1.15))
 
 
@@ -280,6 +237,7 @@ func tick(dt: float) -> void:
 				state = S.GETUP
 				t = 0.0
 				play("LayToIdle", 0.2, 1.4)
+				_expr_hold = 0.0
 		S.GETUP:
 			if t > 0.9:
 				state = S.IDLE
@@ -303,7 +261,8 @@ func tick(dt: float) -> void:
 			_tick_ground(dt)
 	_consume_buffer()
 	position.x = clampf(position.x, -BOUND, BOUND)
-	_update_ik(dt)
+	_block_hit_t -= dt
+	_update_face(dt)
 
 
 func _land() -> void:
@@ -319,21 +278,22 @@ func _tick_ground(dt: float) -> void:
 	var fwd := hold_dir * facing # + = towards the opponent
 	if hold_block:
 		state = S.BLOCK
-		play("Crouch_Idle" if hold_down else "Sword_Idle", 0.08)
+		if _block_hit_t <= 0.0:
+			play("p/f_block_low" if hold_down else "p/f_block", 0.08)
 		return
 	if hold_down:
 		state = S.CROUCH
-		play("Crouch_Idle", 0.1)
+		play("p/f_crouch", 0.1)
 		return
 	if absf(fwd) > 0.1:
 		state = S.WALK
 		var spd := (WALK if fwd > 0.0 else WALK * 0.78) * float(data.speed)
 		position.x += signf(hold_dir) * spd * dt
-		play("Walk", 0.12, (1.0 if fwd > 0.0 else -0.9) * float(data.speed))
+		play("p/f_walk", 0.12, (1.0 if fwd > 0.0 else -0.85) * float(data.speed))
 	else:
 		state = S.IDLE
 		if _cur_anim != "Jump_Land" or not anim.is_playing():
-			play("Sword_Idle", 0.15)
+			play("p/f_idle", 0.15)
 
 
 func _tick_attack(dt: float) -> void:
@@ -367,7 +327,7 @@ func _tick_attack(dt: float) -> void:
 		t = 0.0
 		move = {}
 		move_id = ""
-		play("Sword_Idle", 0.15)
+		play("p/f_idle", 0.12)
 
 
 ## Is this fighter in the startup of an attack (for counter hits)?
@@ -406,6 +366,7 @@ func take_hit(m: Dictionary, dmg: float, from_x: float) -> void:
 	move_id = ""
 	_dash_left = 0.0
 	if hp <= 0.0:
+		hurt(1.0)
 		state = S.KO
 		t = 0.0
 		vel = Vector3(away * 2.6, 0, 0)
@@ -418,18 +379,25 @@ func take_hit(m: Dictionary, dmg: float, from_x: float) -> void:
 		position.y = 0.0
 		vel = Vector3(away * float(m.push) * 2.2, 0, 0)
 		play("Hit_Knockback", 0.05, 1.25)
+		hurt(1.0)
 		return
 	state = S.HIT
 	t = 0.0
 	stun = float(m.stun)
 	vel = Vector3(away * float(m.push) * 2.4, 0, 0)
-	play("Hit_Head" if m.height in ["high", "over"] else "Hit_Chest", 0.04, 1.4)
+	_cur_anim = ""
+	var ha := "p/f_hit_head" if m.height in ["high", "over"] else ("p/f_hit_low" if m.height == "low" else "p/f_hit_body")
+	play(ha, 0.03, clampf(0.5 / maxf(float(m.stun), 0.2), 0.8, 1.6))
+	hurt(0.75 + dmg / 25.0)
 
 
 func block_hit(m: Dictionary, from_x: float) -> void:
 	meter = minf(100.0, meter + 3.0)
 	var away := signf(position.x - from_x)
 	position.x += away * float(m.push) * 0.35
+	_block_hit_t = 0.22
+	_cur_anim = ""
+	play("p/f_block_hit", 0.02)
 
 
 func ko_slide(dt: float) -> void:
@@ -442,6 +410,7 @@ func win_pose() -> void:
 	state = S.WIN
 	t = 0.0
 	play("Dance" if id in ["mei", "nia"] else "Yes", 0.3)
+	_expr_hold = 0.0
 
 
 func intro_pose() -> void:
@@ -459,7 +428,9 @@ func reset_round(x: float) -> void:
 	move_id = ""
 	combo_from = 0
 	model.rotation.y = 0.0
-	play("Sword_Idle", 0.2)
+	model.rotation.x = 0.0
+	_pain = 0.0
+	play("p/f_idle", 0.2)
 
 
 ## Keep facing the opponent (only when free to turn).
@@ -472,52 +443,99 @@ func face_opponent() -> void:
 		_face()
 
 
-# ------------------------------------------------------------------- IK
+# ------------------------------------------------------------- faces
 
-func _update_ik(dt: float) -> void:
-	if skel == null:
+var _face_meshes: Array[MeshInstance3D] = []
+var _pain := 0.0 # 0..1, fades after a hit
+var _blink_t := 2.0
+var _blink := 0.0
+var _expr := {"Blink": 0.0, "JawOpen": 0.0, "Angry": 0.0, "Pain": 0.0, "Grin": 0.0}
+var _expr_hold := 0.0
+var _block_hit_t := 0.0
+
+
+func _find_face() -> void:
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh and mi.mesh.get_blend_shape_count() > 0:
+			_face_meshes.append(mi)
+
+
+## Flinch: pain face for a moment (big hits hold it longer).
+func hurt(amount: float) -> void:
+	_pain = clampf(maxf(_pain, amount), 0.0, 1.4)
+
+
+func _update_face(dt: float) -> void:
+	if _face_meshes.is_empty():
 		return
-	# guard: fists up by the chin while standing, blocking or walking
-	var guard := state in [S.IDLE, S.WALK, S.BLOCK, S.CROUCH]
-	var want_arm := 0.85 if guard else 0.0
-	if state == S.BLOCK:
-		want_arm = 1.0
-	_arm_w = move_toward(_arm_w, want_arm, dt * 8.0)
-	_ik_arms.influence = _arm_w
-	var head_y := 1.42 if not crouching() else 0.95
-	var block := state == S.BLOCK
-	var fwd := 0.32 if block else 0.26
-	_t_hand_r.global_position = local_to_world(Vector3(-0.12 if block else -0.2, head_y + (0.02 if block else -0.12), fwd))
-	_t_hand_l.global_position = local_to_world(Vector3(0.14 if block else 0.2, head_y + (0.08 if block else -0.05), fwd + (0.04 if block else 0.08)))
-	# kicks
-	var want_leg := 0.0
-	var foot := Vector3(-0.15, 0.1, 0.2)
-	if state == S.ATTACK and move.get("ik", "") != "":
-		var m := move
-		var start := float(m.start)
-		var k := clampf(t / start, 0.0, 1.0) if t < start else (1.0 if t < start + float(m.active) else clampf(1.0 - (t - start - float(m.active)) / maxf(0.01, float(m.total) - start - float(m.active)), 0.0, 1.0))
-		want_leg = ease(k, -2.0)
-		match str(m.ik):
-			"front":
-				foot = Vector3(-0.1, 0.95, 1.05)
-			"round":
-				foot = Vector3(-0.35, 1.45, 0.95)
-			"sweep":
-				foot = Vector3(-0.2, 0.15, 1.15)
-			"air":
-				foot = Vector3(-0.1, 0.35, 1.0)
-			"spin":
-				foot = Vector3(-0.2, 1.2, 1.0)
-	_leg_w = lerpf(_leg_w, want_leg, 1.0 - exp(-dt * 30.0))
-	_ik_leg.influence = _leg_w
-	_t_foot.global_position = local_to_world(foot)
-	# lean back a little into a kick
-	if model.rotation.y == 0.0 or move.get("ik", "") != "spin":
-		model.rotation.x = -_leg_w * 0.18
+	_pain = maxf(0.0, _pain - dt * 1.1)
+	_blink_t -= dt
+	if _blink_t <= 0.0:
+		_blink_t = randf_range(1.8, 4.5)
+		_blink = 1.0
+	_blink = maxf(0.0, _blink - dt * 9.0)
+	var want := {"Blink": 0.0, "JawOpen": 0.0, "Angry": 0.0, "Pain": 0.0, "Grin": 0.0}
+	match state:
+		S.KO:
+			want.Blink = 1.0
+			want.JawOpen = 0.4
+			want.Pain = 0.25
+		S.WIN:
+			want.Grin = 1.5
+			want.JawOpen = 0.25 if fmod(t, 3.0) < 1.2 else 0.05
+		S.INTRO:
+			want.Angry = 0.6
+		S.DOWN, S.GETUP:
+			want.Pain = 0.9
+			want.JawOpen = 0.3
+		S.ATTACK:
+			want.Angry = 1.0
+			# a sharp exhale / kiai on the strike
+			want.JawOpen = 0.35 if t > float(move.get("start", 0.0)) * 0.8 and t < float(move.get("start", 0.0)) + float(move.get("active", 0.0)) + 0.1 else 0.0
+		_:
+			want.Angry = 0.85 if hp > 30.0 else 0.5
+			want.Pain = 0.0 if hp > 30.0 else 0.35 # hurting, late in the round
+	var p := minf(_pain, 1.0)
+	if p > 0.0:
+		want.Pain = maxf(want.Pain, p)
+		want.Angry *= 1.0 - p
+		want.JawOpen = maxf(want.JawOpen, p * 0.45)
+		want.Grin *= 1.0 - p
+	want.Blink = maxf(want.Blink, _blink)
+	var k := 1.0 - exp(-dt * 22.0)
+	for key in _expr:
+		_expr[key] = lerpf(_expr[key], want[key], 1.0 if key == "Blink" else k)
+	for mi in _face_meshes:
+		for key in _expr:
+			var bi := mi.find_blend_shape_by_name(key)
+			if bi >= 0:
+				mi.set_blend_shape_value(bi, _expr[key])
 
 
-## World position of the striking limb (for hit sparks).
+# ------------------------------------------------------------- limbs
+
+const _STRIKE_BONE := {"jab": "hand_l", "hook": "hand_l", "cross": "hand_r", "haymaker": "hand_r", "low_punch": "hand_r",
+	"kick": "ball_r", "round": "calf_r", "sweep": "ball_r", "air_kick": "ball_r", "whirlwind": "calf_r", "slide": "ball_l"}
+
+
+func bone_world(bone: String) -> Vector3:
+	var i := skel.find_bone(bone)
+	if i < 0:
+		return global_position + Vector3(0, 1.2, 0)
+	return skel.global_transform * skel.get_bone_global_pose(i).origin
+
+
+## World position of the striking limb (for sparks and blood).
 func strike_point() -> Vector3:
-	if move.get("ik", "") != "":
-		return local_to_world(Vector3(-0.1, 1.0 if move.height != "low" else 0.2, 1.0))
-	return local_to_world(Vector3(-0.1, 1.45 if move.get("height", "high") == "high" else 0.6, 0.95))
+	return bone_world(_STRIKE_BONE.get(move_id, "hand_r"))
+
+
+## Where a hit of this height lands on this fighter.
+func hit_point(height: String) -> Vector3:
+	match height:
+		"high", "over":
+			return bone_world("Head") + Vector3(0, 0.08, 0)
+		"low":
+			return bone_world("calf_l").lerp(bone_world("calf_r"), 0.5)
+	return bone_world("spine_02")

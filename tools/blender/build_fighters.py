@@ -10,6 +10,8 @@ without animations (the game plays the UAL animations on it).
 """
 import bpy, sys, os, re
 import numpy as np
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import face_shapes
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 UBC, OUT_FITS, OUT = argv[0], argv[1], argv[2]
@@ -129,6 +131,31 @@ def tint(mat, col):
         inp.default_value = (*col, 1)
 
 
+def principled(name, col, rough):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*col, 1)
+    b.inputs["Roughness"].default_value = rough
+    return m
+
+
+def add_face(arm):
+    """Mouth interior, teeth and the expression shape keys."""
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and any(m.type == "ARMATURE" and m.object == arm for m in o.modifiers)]
+    body = max((o for o in meshes if "Peasant" not in o.name and not o.name.startswith(("Hair", "Eye"))), key=lambda o: len(o.data.vertices))
+    eyes = next(o for o in meshes if o.name.startswith("Eyes"))
+    body["is_body"] = True
+    face = face_shapes.Face(body, eyes)
+    extra = face_shapes.mouth_parts(face, arm, principled("MI_Mouth", (0.09, 0.02, 0.025), 0.6),
+                                    principled("MI_Teeth", (0.86, 0.82, 0.74), 0.35))
+    for o in meshes + extra:
+        if "Peasant" in o.name or o.name.startswith("Eyes"):
+            continue
+        face_shapes.add_keys(face, o)
+    del body["is_body"]
+
+
 def build(name, spec):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     body_objs = import_gltf(os.path.join(BODY, "Superhero_%s_FullBody.gltf" % spec["body"]))
@@ -181,6 +208,7 @@ def build(name, spec):
     for o in extra:
         if o.type == "ARMATURE":
             bpy.data.objects.remove(o, do_unlink=True)
+    add_face(arm)
     for o in list(bpy.data.objects):
         if o.type == "EMPTY" and not o.children:
             bpy.data.objects.remove(o, do_unlink=True)

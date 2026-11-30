@@ -25,6 +25,9 @@ var ready_pick := [false, false]
 var hud: FightHud
 var camera: Camera3D
 var replay: Replay
+var gore: FightGore
+## Test hook: returns [camera position, look target] to override the camera.
+var cam_override := Callable()
 var phase := Phase.SELECT
 var round_no := 1
 var wins := [0, 0]
@@ -42,6 +45,8 @@ var perfect := false
 
 
 func _ready() -> void:
+	gore = FightGore.new()
+	add_child(gore)
 	dojo = Dojo.new()
 	add_child(dojo)
 	camera = Camera3D.new()
@@ -98,6 +103,9 @@ func _spawn_fighters() -> void:
 		f.attacked.connect(_on_attack)
 		f.projectile.connect(_on_projectile)
 		fighters.append(f)
+		if gore.enabled:
+			f.wounds = FightGore.Wounds.new(f)
+	gore.clear()
 	fighters[0].opponent = fighters[1]
 	fighters[1].opponent = fighters[0]
 	if replay:
@@ -312,7 +320,9 @@ func _resolve(f: Fighter, o: Fighter, m: Dictionary, at: Vector3) -> void:
 	o.take_hit(m, dmg, f.position.x)
 	f.meter = minf(100.0, f.meter + dmg * 0.9)
 	var heavy: bool = m.get("heavy", false) or m.get("special", false) or crit
-	Fx.sparks(self, at, Color(1.0, 0.85, 0.4) if not crit else Color(1.0, 0.3, 0.2), 26 if heavy else 14)
+	_bleed(f, o, m, dmg, heavy, crit)
+	if not gore.enabled:
+		Fx.sparks(self, at, Color(1.0, 0.85, 0.4) if not crit else Color(1.0, 0.3, 0.2), 26 if heavy else 14)
 	Sfx.play("punch" if m.get("ik", "") == "" else "kick", 0.95, randf_range(0.9, 1.1) * (0.85 if heavy else 1.0))
 	_hitstop = 0.11 if heavy else 0.06
 	_shake = 0.25 if heavy else 0.1
@@ -329,6 +339,29 @@ func _resolve(f: Fighter, o: Fighter, m: Dictionary, at: Vector3) -> void:
 			replay.mark(1.5 + combo * 0.3, "%d hit combo!" % combo)
 	if o.hp <= 0.0:
 		_ko(side)
+
+
+## Blood and wounds for a landed hit.
+func _bleed(f: Fighter, o: Fighter, m: Dictionary, dmg: float, heavy: bool, crit: bool) -> void:
+	if not gore.enabled:
+		return
+	var h := str(m.height)
+	var away := signf(o.position.x - f.position.x)
+	var dir := Vector3(away, 0.35, randf_range(-0.35, 0.35))
+	var power := dmg / 11.0 * (1.5 if heavy else 1.0) * (1.4 if crit else 1.0)
+	var at := o.hit_point(h)
+	if h in ["high", "over"]:
+		var face := o.bone_world("Head") + Vector3(away * -0.08, 0.06, 0)
+		gore.spray(face, dir, power)
+		if heavy or crit or dmg > 14.0:
+			gore.spit(face + Vector3(0, -0.04, 0), dir + Vector3(0, 0.2, 0), 0.45 if crit or m.get("special", false) else 0.15)
+	elif h == "low":
+		gore.spray(at, dir + Vector3(0, 0.3, 0), power * 0.35)
+	else:
+		# body shots: the blood comes out of the mouth
+		gore.spray(o.bone_world("Head") + Vector3(away * -0.06, 0.02, 0), dir, power * 0.55)
+	if o.wounds:
+		o.wounds.add(h, dmg, heavy)
 
 
 func _on_projectile(f: Fighter) -> void:
@@ -381,6 +414,15 @@ func _ko(side: int) -> void:
 	wins[side] += 1
 	perfect = fighters[side].hp >= Fighter.MAX_HP
 	Fx.slowmo(get_tree(), 0.3, 1.1)
+	var loser := fighters[1 - side]
+	if gore.enabled:
+		var away := signf(loser.position.x - fighters[side].position.x)
+		var head := loser.bone_world("Head")
+		gore.spray(head, Vector3(away, 0.5, 0), 2.4)
+		gore.spit(head, Vector3(away, 0.4, 0), 0.7)
+		get_tree().create_timer(1.6, true, false, true).timeout.connect(func():
+			if is_instance_valid(loser):
+				gore.pool(loser.bone_world("Head")))
 	hud.callout("K.O.!", Color("ff3b30"), 2.2)
 	Sfx.play("gong", 0.9, 1.0)
 	replay.mark(4.0, "K.O.!  %s" % Fighter.ROSTER[fighters[side].id].name)
@@ -493,11 +535,24 @@ func _update_camera(dt: float) -> void:
 	elif phase == Phase.INTRO:
 		var k := clampf(_t / 2.6, 0.0, 1.0)
 		want_pos = Vector3(lerpf(-3.5, mid.x, k), lerpf(1.2, 1.55, k), lerpf(3.0, 5.2, k))
+	elif phase == Phase.KO and _ko_side >= 0 and _t < 1.3 and fighters[1 - _ko_side].state == Fighter.S.KO:
+		# finisher: low, close, in slow motion on the falling fighter
+		var lf := fighters[1 - _ko_side]
+		var hd := lf.bone_world("Head")
+		var away := signf(lf.position.x - fighters[_ko_side].position.x)
+		want_pos = Vector3(hd.x + away * 0.7, maxf(hd.y - 0.15, 0.45), 2.0)
+		want_look = hd + Vector3(-away * 0.25, -0.1, 0)
 	elif phase in [Phase.KO, Phase.ROUND_END] and _ko_side >= 0:
 		var loser := fighters[1 - _ko_side].position
 		want_pos = Vector3(loser.x + 1.2, 1.1, 3.4)
 		want_look = Vector3(loser.x, 0.6, 0)
-	var k2 := 1.0 - exp(-dt * 5.0)
+	var k2 := 1.0 - exp(-dt * (9.0 if phase == Phase.KO else 5.0))
+	if cam_override.is_valid():
+		var o: Array = cam_override.call()
+		if not o.is_empty():
+			want_pos = o[0]
+			want_look = o[1]
+			k2 = 1.0
 	_cam_pos = _cam_pos.lerp(want_pos, k2)
 	_cam_look = _cam_look.lerp(want_look, k2)
 	var shake := Vector3.ZERO

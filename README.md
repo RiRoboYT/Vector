@@ -50,6 +50,24 @@ other; alone, you fight a CPU. Best of 3 rounds, 60 seconds each.
 - **Defence:** hold Block. Crouch-block stops low attacks; jump over sweeps.
 - **Arcade callouts:** COMBO!!, COUNTER!, CRITICAL! (8% chance, ×1.5), PERFECT,
   and K.O.! with a slow-motion finish and a highlight replay.
+- **Realistic moves:** every strike and reaction is hand-keyed in
+  `scripts/fight/fight_poses.gd`. Poses use hand and foot targets with
+  two-bone IK, plus hip, chest and head angles and fist curls, and are
+  compiled to bone tracks at load time. Fighters show weight shift, hip
+  rotation, chambered kicks, head snaps and body folds.
+- **Faces:** `tools/blender/face_shapes.py` sculpts Blink, JawOpen, Angry,
+  Pain and Grin shape keys onto each head, and adds a mouth interior and
+  teeth. Fighters look focused in stance, wince when hit, blink, grin when
+  they win, and go slack-jawed with their eyes shut on K.O.
+- **Blood & gore** (Settings → Sound & settings, on by default):
+  - sprays of droplets that splat and stay on the tatami
+  - spit and the odd tooth on big head shots
+  - a bloody nose, split lip, swollen eye and cut brow that build up over
+    the match, plus blood running down the chest
+  - a slow-motion K.O. finisher camera and a pool of blood under the
+    fallen fighter
+
+  Turn it Off for kids or guests.
 - **Keyboard:** arrows/WASD, J punch, K kick, L special, Space/Shift block.
 - **Test:** `godot -- --start=fight --cpu-vs-cpu --quick-fight`
 
