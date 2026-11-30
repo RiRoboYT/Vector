@@ -153,13 +153,27 @@ class View:
 		# item slot (top centre)
 		var ic := Vector2(r.get_center().x, r.position.y + 70 * s)
 		var rad2 := 50.0 * s
-		draw_circle(ic, rad2 + 6 * s, Color(0.05, 0.06, 0.12, 0.75))
-		draw_arc(ic, rad2 + 6 * s, 0, TAU, 48, Color(1, 1, 1, 0.85), 4.0 * s, true)
 		var item := k.item
 		if k.roulette_t > 0.0:
 			item = KartItems.ITEMS[int(_t * 14.0) % KartItems.ITEMS.size()]
 		if item != "":
+			# power-up in hand: bright slot + "A" hint
+			draw_circle(ic, rad2 + 6 * s, Color(0.05, 0.06, 0.12, 0.8))
+			draw_arc(ic, rad2 + 6 * s, 0, TAU, 48, Color(1, 1, 1, 0.95), 4.0 * s, true)
 			_icon(item, ic, rad2 * 0.8)
+			if k.roulette_t <= 0.0:
+				var bc := ic + Vector2(rad2 * 0.85, rad2 * 0.85)
+				draw_circle(bc, 17 * s, UI.WHITE)
+				draw_arc(bc, 17 * s, 0, TAU, 24, UI.BLUE, 3.0 * s, true)
+				draw_string(f, bc + Vector2(-7 * s, 8 * s), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * s), UI.BLUE_DARK)
+		else:
+			# empty: small faded slot with a crate hint
+			var er := rad2 * 0.62
+			draw_circle(ic, er, Color(0.05, 0.06, 0.12, 0.35))
+			for k2 in 12:
+				var a0 := TAU * k2 / 12.0
+				draw_arc(ic, er, a0, a0 + TAU / 24.0, 4, Color(1, 1, 1, 0.5), 2.5 * s, true)
+			draw_string(f, ic + Vector2(-8 * s, 11 * s), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * s), Color(1, 1, 1, 0.55))
 		# drift charge
 		if k.drifting:
 			var lvl := 0 if k.drift_t < Kart.DRIFT_BLUE else (1 if k.drift_t < Kart.DRIFT_ORANGE else 2)
