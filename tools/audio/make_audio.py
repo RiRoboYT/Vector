@@ -706,6 +706,77 @@ def sfx_set():
     return out
 
 
+def taiko(vel=1.0, size=1.0):
+    """Big barrel drum: pitched thump with a skin slap on top."""
+    n = int(1.4 * SR)
+    t = np.arange(n) / SR
+    f = 62 / size * (1 + 0.6 * np.exp(-t * 30))
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 4.5)
+    slap = spectral_filter(rng.standard_normal(n), bandpass(200, 1800)) * np.exp(-t * 40) * 0.35
+    sig = soft_clip((body + slap) * vel, 1.2)
+    return sig
+
+
+def koto(m, dur, vel=1.0):
+    """Plucked zither: bright pluck with a slight bend-down at the attack."""
+    n = int((dur + 1.2) * SR)
+    t = np.arange(n) / SR
+    f = midi_hz(m) * (1 + 0.012 * np.exp(-t * 25))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    sig = np.zeros(n)
+    for h, a in [(1, 1.0), (2, 0.55), (3, 0.35), (4, 0.18), (5, 0.1)]:
+        sig += a * np.sin(ph * h) * np.exp(-t * (2.0 + h * 1.4))
+    return sig * np.minimum(1, t / 0.003) * vel * 0.5
+
+
+def fight_theme():
+    """Driving taiko ensemble + koto riff in a minor pentatonic (original)."""
+    bpm = 138.0
+    beat = 60.0 / bpm
+    bars = 24
+    L = int(bars * 4 * beat * SR)
+    mus = np.zeros((L, 2))
+    at = lambda b: int(b * beat * SR)
+    big, mid = taiko(1.0, 1.0), taiko(0.8, 0.6)
+    scale = [57, 60, 62, 64, 67, 69, 72, 74, 76]  # A minor pentatonic
+    riffs = [[0, 2, 3, 2, 4, 3, 2, 0], [5, 4, 3, 2, 3, 2, 0, 1], [0, 2, 3, 4, 6, 5, 4, 3], [5, 6, 7, 6, 5, 4, 3, 2]]
+    roots = [45, 45, 41, 43]
+    for bar in range(bars):
+        b0 = bar * 4
+        # taiko pattern: don . don don | . ka don .
+        for bt, d in [(0, big), (1.5, mid), (2, big), (2.75, mid), (3.5, mid)]:
+            place(mus, d, at(b0 + bt), pan=-0.2 if d is mid else 0.0, gain=0.5)
+        for k in range(8):
+            place(mus, rim(0.7 if k % 2 else 0.4), at(b0 + k * 0.5), pan=0.4, gain=0.22)
+        # droning bass
+        r = roots[(bar // 2) % 4]
+        for k in range(4):
+            place(mus, bass(r, 0.9 * beat, 0.9), at(b0 + k), gain=0.08)
+        if bar >= 4:
+            riff = riffs[(bar // 2) % 4]
+            for e, idx in enumerate(riff):
+                place(mus, koto(scale[idx] + (12 if bar >= 16 else 0), 0.5 * beat, 0.9), at(b0 + e * 0.5), pan=0.25, gain=0.55)
+        if bar >= 8 and bar % 4 == 0:
+            for k, m in enumerate([57, 64, 69]):
+                place(mus, flute(m + 12, 7.5 * beat, 0.5), at(b0) + k * 40, pan=-0.3, gain=0.14)
+    out = reverb(mus, secs=1.8, wet=0.25, circular=True)
+    return normalise(soft_clip(out * 1.1, 1.3), 0.85)
+
+
+def fight_sfx():
+    out = {}
+    out["whoosh"] = noise_burst(0.28, 500, 4000, 3, 0.55, lambda u: np.sin(np.pi * np.clip(u * 1.2, 0, 1)) ** 2)
+    thud = tone_burst(140, 55, 0.25, "sine", 0.9, 16)
+    out["punch"] = soft_clip(mix(thud, noise_burst(0.12, 200, 3500, 35, 0.9)), 1.8)
+    out["kick"] = soft_clip(mix(tone_burst(100, 40, 0.35, "sine", 1.0, 11), noise_burst(0.18, 150, 2500, 22, 0.9)), 1.8)
+    out["block"] = mix(noise_burst(0.2, 800, 6000, 30, 0.7), tone_burst(420, 300, 0.15, "sine", 0.3, 25))
+    g = np.zeros((int(3.0 * SR), 2))
+    for f, a in [(110, 1.0), (163, 0.6), (231, 0.5), (297, 0.35), (412, 0.25)]:
+        g += tone_burst(f, f * 0.995, 3.0, "sine", 0.25 * a, 1.1)
+    out["gong"] = soft_clip(mix(g, noise_burst(0.3, 300, 5000, 12, 0.3)), 1.2)
+    return out
+
+
 def spectral_filter_stereo(x, shape):
     return np.stack([spectral_filter(x[:, 0], shape), spectral_filter(x[:, 1], shape)], 1)
 
@@ -720,12 +791,13 @@ def main():
     }
     jobs["race_theme"] = race_theme
     jobs["engine"] = engine_loop
+    jobs["fight_theme"] = fight_theme
     for name, fn in jobs.items():
         if only and name not in only:
             continue
-        write_ogg(os.path.join(dest, name + ".ogg"), fn(), quality=5 if name in ("menu_theme", "alley_groove", "race_theme") else 3)
+        write_ogg(os.path.join(dest, name + ".ogg"), fn(), quality=5 if name in ("menu_theme", "alley_groove", "race_theme", "fight_theme") else 3)
     if not only or "sfx" in only:
-        for name, x in sfx_set().items():
+        for name, x in {**sfx_set(), **fight_sfx()}.items():
             write_ogg(os.path.join(dest, "sfx_" + name + ".ogg"), normalise(x, 0.8), quality=3)
 
 

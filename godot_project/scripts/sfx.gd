@@ -33,6 +33,7 @@ const TRACKS := {
 	"applause": "res://assets/audio/applause.ogg",
 	"groan": "res://assets/audio/groan.ogg",
 	"race": "res://assets/audio/race_theme.ogg",
+	"fight": "res://assets/audio/fight_theme.ogg",
 	"engine": "res://assets/audio/engine.ogg",
 }
 
@@ -131,7 +132,7 @@ func _process(d: float) -> void:
 func _stream(name: String) -> AudioStream:
 	if not _streams.has(name):
 		var st: AudioStream = load(TRACKS[name]) if ResourceLoader.exists(TRACKS[name]) else null
-		if st is AudioStreamOggVorbis and name in ["menu", "alley", "stadium", "park", "race", "engine"]:
+		if st is AudioStreamOggVorbis and name in ["menu", "alley", "stadium", "park", "race", "engine", "fight"]:
 			st = st.duplicate()
 			(st as AudioStreamOggVorbis).loop = true
 		_streams[name] = st

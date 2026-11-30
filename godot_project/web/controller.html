@@ -130,6 +130,32 @@
   #kart .kbtns span { font-size: 17px; font-weight: 800; opacity: .85; }
   #kA { color: var(--blue-dark); }
   #kB { color: #fff; background: linear-gradient(#4cc6ef, #1a98c9); border-color: #1584b0; box-shadow: 0 7px 0 #116f94; }
+  /* fight mode: sideways game pad, D-pad left, four face buttons right */
+  #fight { position: fixed; z-index: 4; display: none; flex-direction: column; padding: 10px 18px 14px; box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 120%, #3a2a22, #17120f 70%); color: #f2e6d8; }
+  body.fight #fight { display: flex; }
+  body.fight #rotate { display: none !important; }
+  #fight.rot { width: 100vh; height: 100vw; left: 100vw; top: 0; transform-origin: 0 0; transform: rotate(90deg); }
+  #fight.flat { inset: 0; }
+  #fight .ftop { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 14px; color: #c9b39b; }
+  #fight .ftop .chip { background: rgba(255,255,255,.08); color: #f2e6d8; border-color: rgba(255,255,255,.2); }
+  #fight .fbody { flex: 1; display: flex; align-items: center; justify-content: space-between; }
+  .fgrid { display: grid; grid-template-columns: repeat(3, var(--fb)); grid-template-rows: repeat(3, var(--fb)); gap: calc(var(--fb) * .08);
+    --fb: min(25vmin, 120px); }
+  #fight .fbtn { width: 100%; height: 100%; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font: inherit; font-weight: 900; color: #fff; border: 3px solid rgba(0,0,0,.35); box-shadow: 0 6px 0 rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.35);
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  #fight .fbtn b { font-size: calc(var(--fb) * .36); line-height: 1; }
+  #fight .fbtn span { font-size: calc(var(--fb) * .13); opacity: .9; letter-spacing: .04em; }
+  #fight .fbtn.down { transform: translateY(5px); box-shadow: 0 1px 0 rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.2); filter: brightness(1.2); }
+  #fight .dir { border-radius: 22%; background: linear-gradient(#5a524c, #3a3430); }
+  #fight .dir svg { width: 55%; height: 55%; fill: #f2e6d8; }
+  #fight .dmid { border-radius: 22%; background: #3a3430; }
+  #fP { background: linear-gradient(#ff8a3d, #e0571a); }
+  #fK { background: linear-gradient(#4cc6ef, #1a8fc0); }
+  #fSP { background: linear-gradient(#ffd54a, #e6a400); color: #3b2600 !important; }
+  #fBL { background: linear-gradient(#8f8f9a, #5c5c66); }
+  #fight .fmid { text-align: center; font-weight: 900; font-size: 13px; color: #8d7a68; letter-spacing: .12em; }
   #rotate { position: fixed; inset: 0; background: var(--bg); display: none; align-items: center; justify-content: center;
     text-align: center; padding: 30px; font-size: 22px; font-weight: 800; z-index: 10; }
   @media (orientation: landscape) and (max-height: 500px) { #rotate { display: flex; } }
@@ -160,6 +186,26 @@
     <div class="kbtns">
       <button id="kA" class="pad-btn"><b>A</b><span>Power-up</span></button>
       <button id="kB" class="pad-btn"><b>B</b><span>Hold to drift</span></button>
+    </div>
+  </section>
+
+  <section id="fight" class="rot">
+    <div class="ftop"><span id="fName">Fighter</span><span>FIGHT · hold sideways</span><button id="fPause" class="chip">Pause</button></div>
+    <div class="fbody">
+      <div class="fgrid">
+        <i></i><button id="fU" class="fbtn dir" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M4.5 15.5 12 7l7.5 8.5z"/></svg></button><i></i>
+        <button id="fL" class="fbtn dir" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15.5 4.5 7 12l8.5 7.5z"/></svg></button>
+        <i class="fbtn dmid"></i>
+        <button id="fR" class="fbtn dir" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 17 12l-8.5 7.5z"/></svg></button>
+        <i></i><button id="fD" class="fbtn dir" aria-label="Crouch"><svg viewBox="0 0 24 24"><path d="M4.5 8.5 12 17l7.5-8.5z"/></svg></button><i></i>
+      </div>
+      <div class="fmid">◀ ▶ MOVE<br>▲ JUMP · ▼ CROUCH</div>
+      <div class="fgrid">
+        <i></i><button id="fSP" class="fbtn"><b>SP</b><span>SPECIAL</span></button><i></i>
+        <button id="fP" class="fbtn"><b>P</b><span>PUNCH</span></button><i></i>
+        <button id="fK" class="fbtn"><b>K</b><span>KICK</span></button>
+        <i></i><button id="fBL" class="fbtn"><b>BL</b><span>BLOCK</span></button><i></i>
+      </div>
     </div>
   </section>
 
@@ -308,8 +354,11 @@
         $("wait").classList.toggle("hidden", myTurn);
         if (!myTurn) releaseAll();
       } else if (m.type === "layout") {
-        if (m.mode === "kart") { document.body.classList.add("kart"); kartLayout(); }
-        else if (m.mode === "pad") { document.body.classList.remove("kart"); }
+        document.body.classList.toggle("kart", m.mode === "kart");
+        document.body.classList.toggle("fight", m.mode === "fight");
+        releaseAll();
+        if (m.mode === "kart") kartLayout();
+        if (m.mode === "fight") { $("fName").textContent = $("meName").textContent; fightLayout(); }
         if (m.dpad !== undefined) {
           $("btnU").classList.toggle("hidden", !m.dpad);
           $("btnD").classList.toggle("hidden", !m.dpad);
@@ -582,7 +631,24 @@
   }
   function releaseAll() {
     for (const [id, el] of Object.entries(buttons)) press(id, el, false);
+    for (const [id, el] of Object.entries(fightBtns)) press(id, el, false);
   }
+  const fightBtns = { L: $("fL"), R: $("fR"), U: $("fU"), D: $("fD"), P: $("fP"), K: $("fK"), SP: $("fSP"), BL: $("fBL") };
+  for (const [id, el] of Object.entries(fightBtns)) {
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); press(id, el, true); });
+    const up = (e) => { e.preventDefault(); press(id, el, false); };
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("lostpointercapture", up);
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  $("fPause").addEventListener("click", () => { send({ type: "pause" }, true); haptic("tap"); });
+  function fightLayout() {
+    if (!document.body.classList.contains("fight")) return;
+    $("fight").className = window.innerHeight >= window.innerWidth ? "rot" : "flat";
+  }
+  window.addEventListener("resize", fightLayout);
+  window.addEventListener("orientationchange", () => setTimeout(fightLayout, 300));
   const buttons = { L: $("btnL"), R: $("btnR"), U: $("btnU"), D: $("btnD"), A: $("btnA"), B: $("btnB") };
   for (const [id, el] of Object.entries(buttons)) {
     el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); press(id, el, true); });

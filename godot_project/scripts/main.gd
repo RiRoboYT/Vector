@@ -126,6 +126,16 @@ func _ready() -> void:
 		"cricket":
 			roster.lobby_open = false
 			go_cricket()
+		"fight":
+			roster.lobby_open = false
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--test-players="):
+					for n in arg.get_slice("=", 1).split(","):
+						var tp := Players.Player.new()
+						tp.pid = "keyboard" if roster.players.is_empty() else "test_" + n
+						tp.name = n
+						roster.players.append(tp)
+			go_fight()
 		"kart":
 			roster.lobby_open = false
 			for arg in OS.get_cmdline_user_args():
@@ -267,6 +277,24 @@ func go_lobby(sport := "bowling") -> void:
 			roster.ensure_keyboard_player()
 			roster.refresh()
 			go_tt_options()
+		elif sport == "fight":
+			roster.lobby_open = false
+			roster.ensure_keyboard_player()
+			roster.refresh()
+			var start := func(): ready_then("Fight", func(): go_fight())
+			if _fight_tutorial_seen or Prefs.get_value("tutorial_hidden", "fight", false):
+				start.call()
+			else:
+				var t := TutorialScreen.new()
+				t.pages = TutorialScreen.FIGHT
+				t.title = "How to fight"
+				t.finish_text = "Fight!"
+				t.done.connect(func(x):
+					_fight_tutorial_seen = true
+					if x == "never":
+						Prefs.set_value("tutorial_hidden", "fight", true)
+					start.call())
+				_switch(t)
 		elif sport == "kart":
 			roster.lobby_open = false
 			roster.ensure_keyboard_player()
@@ -433,6 +461,21 @@ func go_tt(pts := 11, bo := 1, difficulty := 1) -> void:
 
 
 var _kart_tutorial_seen := false
+var _fight_tutorial_seen := false
+
+
+func go_fight(difficulty := 1) -> void:
+	_again = func(): ready_then("Fight", func(): go_fight(difficulty))
+	var g := FightGame.new()
+	g.roster = roster
+	g.difficulty = difficulty
+	g.finished.connect(func(a):
+		if a == "again":
+			ready_then("Fight", func(): go_fight(difficulty))
+		else:
+			go_sports())
+	g.phone_message.connect(_route_game_message)
+	_switch(g)
 
 
 func go_kart_options() -> void:
@@ -804,6 +847,9 @@ func _update_audio(node: Node) -> void:
 	elif node is KartGame:
 		Sfx.music("race")
 		Sfx.ambience("")
+	elif node is FightGame:
+		Sfx.music("fight")
+		Sfx.ambience("park", 0.35)
 
 
 ## Live 3D island behind the menus; removed while a game is running.
@@ -857,6 +903,8 @@ func _process(delta: float) -> void:
 		Pad.pointer_visible = (_screen as FenceGame).phase == FenceGame.Phase.OVER
 	elif _screen is TTGame:
 		Pad.pointer_visible = (_screen as TTGame).phase == TTGame.Phase.OVER
+	elif _screen is FightGame:
+		Pad.pointer_visible = (_screen as FightGame).phase == FightGame.Phase.OVER and (_screen as FightGame).hud.results >= 0
 	elif _screen is KartGame:
 		Pad.pointer_visible = (_screen as KartGame).phase == KartGame.Phase.OVER and (_screen as KartGame).hud.results
 	if _game_running():

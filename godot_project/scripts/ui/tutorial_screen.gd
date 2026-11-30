@@ -49,6 +49,13 @@ const KART := [
 	["Power-ups with A", "Drive through the glowing crates for a power-up,\nthen tap A to use it: rocket, shield, turbo,\nslippery soap, giant pie or the honk shockwave.", "A"],
 ]
 
+const FIGHT := [
+	["Your phone is a game pad", "Hold it sideways. Left thumb: the D-pad.\n◀ ▶ walk, ▲ jump, ▼ crouch.\nRight thumb: Punch, Kick, Special, Block.", "arrows"],
+	["Punch and kick combos", "Tap Punch three times: jab, cross, hook.\nPunch then Kick for a roundhouse.\nCrouch + Kick sweeps their legs!", "A"],
+	["Block and dodge", "Hold Block to guard. Crouch-block stops sweeps.\nCrouch under high punches, jump over sweeps.\nHit them as they swing for a COUNTER!", "B"],
+	["Specials", "Landing hits fills your Special meter.\nAt half full, press Special for your fighter's\nsignature move. Win 2 rounds to win!", "A"],
+]
+
 var pages: Array = BOWLING
 var title := "How to bowl"
 var finish_text := "Let's bowl!"

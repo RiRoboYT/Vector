@@ -33,6 +33,26 @@ A motion-controlled sports game for Windows: your phone (iPhone or Android) is t
   - An animated title.
   - A loading card with a tip before each match.
 
+## Fight
+
+A 1v1 arena fighter in a martial-arts dojo at sunset. Two players fight each
+other; alone, you fight a CPU. Best of 3 rounds, 60 seconds each.
+
+- **Roster:** Ryo (balanced karate), Darius (hard-hitting boxer), Mei (fast
+  kung fu) and Nia (capoeira). Each has a signature special: Spirit Blast,
+  Haymaker, Whirlwind Kick or Sliding Sweep. The models are built from Quaternius CC0 bases
+  by `tools/blender/build_fighters.py`.
+- **Phone game pad:** hold the phone sideways. The D-pad is on the left
+  (◀ ▶ walk, ▲ jump, ▼ crouch). The four face buttons are on the right:
+  SP special, P punch, K kick, BL block.
+- **Combos:** P P P (jab, cross, hook) and P K (roundhouse). ▼ + K sweeps and
+  ▼ + P is a low punch. Kicking in the air does a flying kick.
+- **Defence:** hold Block. Crouch-block stops low attacks; jump over sweeps.
+- **Arcade callouts:** COMBO!!, COUNTER!, CRITICAL! (8% chance, ×1.5), PERFECT,
+  and K.O.! with a slow-motion finish and a highlight replay.
+- **Keyboard:** arrows/WASD, J punch, K kick, L special, Space/Shift block.
+- **Test:** `godot -- --start=fight --cpu-vs-cpu --quick-fight`
+
 ## Kart racing
 
 *Neon City Grand Prix*: 8 karts (everyone with a phone, up to 4 on split

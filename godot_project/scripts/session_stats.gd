@@ -22,7 +22,7 @@ static func _human(who: String) -> bool:
 			return true
 	return false
 
-const SPORTS := ["Bowling", "Cricket", "Tennis", "Table Tennis", "Fencing", "Kart"]
+const SPORTS := ["Bowling", "Cricket", "Tennis", "Table Tennis", "Fencing", "Kart", "Fight"]
 ## key -> [label, kind] kind: "sum" (total) or "max" (best), shown in this order
 const KEYS := {
 	"wins": ["Wins", "sum"],
@@ -36,6 +36,7 @@ const KEYS := {
 	"touches": ["Touches", "sum"],
 	"sixes": ["Sixes", "sum"],
 	"podiums": ["Podiums (top 3)", "sum"],
+	"rounds": ["Rounds won", "sum"],
 	"fours": ["Fours", "sum"],
 }
 const RECORD_TEXT := {
