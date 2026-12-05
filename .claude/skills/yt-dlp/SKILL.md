@@ -13,6 +13,8 @@ Command-line downloader for YouTube and many other sites (https://github.com/yt-
 command -v yt-dlp >/dev/null || pip install -U "yt-dlp[default]"
 ```
 
+YouTube needs a JavaScript runtime. yt-dlp only looks for `deno` by default, so if `node` is installed add `--js-runtimes node` to YouTube commands. Without one you get a warning and some formats may be missing.
+
 `ffmpeg` is needed for merging video+audio, audio extraction and section cutting; check with `command -v ffmpeg`.
 
 Only download content the user has the right to download. Respect site terms and copyright; do not help bypass DRM.
