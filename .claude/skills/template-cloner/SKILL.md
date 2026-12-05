@@ -9,15 +9,16 @@ description: >-
 
 # AutoClip Template Cloner：参考视频 → 可热更新成片模板
 
-> **Setup (added when installed into this repo):** every `scripts/...` command below belongs to the AutoClip repo, not this one, and imports AutoClip's backend. Before step 1, clone it and install its dependencies, then run the commands from its root:
+> **Setup (added when installed into this repo):** every `scripts/...` command below belongs to the AutoClip repo, not this one, and imports AutoClip's backend. Run them from an AutoClip checkout with the Python from AutoClip's own environment (where `autoclip-mcp` is installed), not the system Python:
 >
 > ```bash
-> git clone --depth 1 https://github.com/zhouxiaoka/autoclip
-> cd autoclip && python -m pip install -r requirements.txt
+> [ -d autoclip ] || git clone --depth 1 https://github.com/zhouxiaoka/autoclip
+> cd autoclip
+> PY=/opt/autoclip-venv/bin/python   # AutoClip's environment; install with: python3 -m venv /opt/autoclip-venv && /opt/autoclip-venv/bin/pip install -U pip setuptools autoclip-mcp
+> $PY scripts/template_factory.py --help
 > ```
 >
-> `install-local` writes into the local AutoClip data directory, so AutoClip itself must also be installed (see the `autoclip` skill).
-
+> Use `$PY` wherever the steps below say `python`. `install-local` writes into the AutoClip data directory, so AutoClip itself must be installed (see the `autoclip` skill).
 
 把任意爆款切片样式（如小红书技术访谈、播客金句、街头快剪、双语演讲）逆向还原成**确定性、离线安全、可热更新**的 AutoClip 模板包，无需修改任何 AutoClip 源码或重新发版。
 
